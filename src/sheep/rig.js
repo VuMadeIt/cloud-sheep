@@ -40,8 +40,8 @@ function woolMat(sp, shell) {
     begin: `vP=puff; vO=position; transformed*=1.+uJig*.035*sin(uTime*16.+position.x*4.+position.y*7.); ${shell ? 'vS=shell; transformed+=objectNormal*shell*uFuzz; transformed.y-=shell*shell*uFuzz*.25;' : ''}`,
     fpars: `varying float vP; varying vec3 vO; ${shell ? 'varying float vS;' : ''} uniform vec3 uC1,uC2,uDye,uSunCol; uniform float uPat,uGlow,uDyeAmt,uTime,uNight; ${GLSL_NOISE} ${PATTERN} vec3 wc;`,
     color: `${shell ? 'float hs=vnoise(vO*38.)*.6+vnoise(vO*74.)*.4; if(hs<.30+vS*.46) discard;' : ''}
-      wc=woolColor(vO,vP); float ao=mix(.60,1.,smoothstep(.0,.75,vP)); ao*=mix(.74,1.,smoothstep(-1.,.1,normalize(vO).y)); ao*=.93+.14*vnoise(vO*26.); diffuseColor.rgb=wc*ao*${shell ? '(.90+.16*vS)' : '.92'};`,
-    end: `{ float f=1.-abs(dot(normalize(vViewPosition),normal)); outgoingLight+=wc*(pow(f,2.5)*.20*(uSunCol+.12)+.07*uSunCol); outgoingLight+=wc*uGlow*(.12+uNight*.55);
+      wc=woolColor(vO,vP); float ao=mix(.60,1.,smoothstep(.0,.75,vP)); ao*=mix(.74,1.,smoothstep(-1.,.1,normalize(vO).y)); ao*=.93+.14*vnoise(vO*26.); diffuseColor.rgb=wc*ao*${shell ? '(.70+.13*vS)' : '.72'};`,
+    end: `{ float f=1.-abs(dot(normalize(vViewPosition),normal)); outgoingLight+=wc*(pow(f,2.5)*.10*(uSunCol+.12)+.03*uSunCol); outgoingLight+=wc*uGlow*(.12+uNight*.55);
       if(uPat>5.5&&uPat<6.5){ vec3 g=vO*15.; vec3 i=floor(g); float k=h31(i); float s=step(.86,k)*smoothstep(.34,.0,length(fract(g)-.5)); outgoingLight+=s*(.6+.6*sin(uTime*2.+k*60.))*vec3(1.2,1.15,1.5)*(.8+uNight); } }`,
   }); m.userData.u = u; return m
 }

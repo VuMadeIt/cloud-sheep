@@ -16,9 +16,10 @@ export class Flock {
   get followers() { return this.list.filter(s => s.follow) }
   add(id, d, o = {}) {
     const f = basisAt(d).z.clone().applyAxisAngle(d, Math.random() * 6.28)
-    const s = { uid: uid++, id, sp: BY[id], d: d.clone().normalize(), f, v: new V3(), y: 0, vy: 0, wool: .4 + Math.random() * .8, fed: .5, age: 1, friend: false, hearts: 0, follow: false, name: pick(NAMES), dye: null, state: 'idle', t: Math.random() * 3, graze: 0, squash: 0, look: 0, seed: Math.random() * 99, jig: 0, cd: 0, home: d.clone(), fxT: 0, ...o }
+    const s = { uid: uid++, id, sp: BY[id], d: d.clone().normalize(), f, v: new V3(), y: 0, vy: 0, wool: .4 + Math.random() * .8, fed: .5, age: 1, friend: false, hearts: 0, follow: false, name: this.newName(), dye: null, state: 'idle', t: Math.random() * 3, graze: 0, squash: 0, look: 0, seed: Math.random() * 99, jig: 0, cd: 0, home: d.clone(), fxT: 0, ...o }
     uid = Math.max(uid, s.uid + 1); this.list.push(s); return s
   }
+  newName() { const used = new Set(this.list.filter(s => s.friend).map(s => s.name)), free = NAMES.filter(n => !used.has(n)); return pick(free.length ? free : NAMES) }
   remove(s) { if (s.rig) { this.g.scene.remove(s.rig.root); s.rig.dispose() } this.list.splice(this.list.indexOf(s), 1) }
   spawnWild(anywhere = false) {
     const phase = this.g.sky.phase, reg = pick(REGIONS), opts = []
@@ -36,7 +37,7 @@ export class Flock {
   bump(s, dir, power, hop = 2.6) { s.v.addScaledVector(dir, power); s.vy = Math.max(s.vy, hop); if (s.y < .01) s.y = .01; s.state = 'idle'; s.t = .8 + Math.random() }
   feed(s, hearts) {
     s.fed = 1; const need = RARITY[s.sp.rar].hearts; if (s.friend) { s.wool = Math.min(1.6, s.wool + .15); return 'happy' }
-    s.hearts += hearts * (this.has('petal') ? 2 : 1); if (s.hearts >= need) { s.friend = true; s.follow = true; s.hearts = need; return 'friend' } return 'heart'
+    s.hearts += hearts * (this.has('petal') ? 2 : 1); if (s.hearts >= need) { if (this.friends.some(o => o.name === s.name)) s.name = this.newName(); s.friend = true; s.follow = true; s.hearts = need; return 'friend' } return 'heart'
   }
   update(dt, t) {
     const g = this.g, P = g.player, phase = U.uNight.value, wool = 1 + g.state.up.care * .25
@@ -70,7 +71,7 @@ export class Flock {
     if (s.follow) {
       const i = fol.indexOf(s), gap = 2.0 + s.rad + (i % 3) * .5, side = ((i % 3) - 1) * 1.5, back = 1.6 + Math.floor(i / 3) * 1.8
       _a.copy(P.d).addScaledVector(P.f, -back / R).addScaledVector(_b.crossVectors(P.d, P.f), side / R).normalize()
-      if (dist > 17) return this.recall(s); if (dist > gap + .6) { this.face(s, _a, dt, 7); s.want = clamp((dist - gap) * 1.7, 1.2, 6.2); s.state = 'idle' } else { if (s.t < 0) { s.state = s.state === 'graze' ? 'idle' : 'graze'; s.t = 2 + Math.random() * 4 } if (s.state === 'graze') this.eat(s, dt) } return
+      s.lag = dist > gap + 2 ? (s.lag || 0) + dt : 0; if (dist > 17 || s.lag > 4.5) { s.lag = 0; return this.recall(s) } if (dist > gap + .6) { this.face(s, _a, dt, 7); s.want = clamp((dist - gap) * 1.7, 1.2, 6.2); s.state = 'idle' } else { if (s.t < 0) { s.state = s.state === 'graze' ? 'idle' : 'graze'; s.t = 2 + Math.random() * 4 } if (s.state === 'graze') this.eat(s, dt) } return
     }
     if (s.state === 'graze') this.eat(s, dt)
     if (s.state === 'walk') { this.face(s, s.goal, dt, 3); s.want = 1.35; if (arc(s.d, s.goal) < .6) s.t = -1 }

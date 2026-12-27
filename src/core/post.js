@@ -9,7 +9,7 @@ export function makePost(renderer, scene, camera) {
   const size = renderer.getDrawingBufferSize(new THREE.Vector2())
   const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4 })
   const c = new EffectComposer(renderer, rt); c.addPass(new RenderPass(scene, camera))
-  const bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.12, 0.6, 0.95); c.addPass(bloom)
+  const bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.12, 0.55, 1.25); c.addPass(bloom)
   const grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uExp: { value: 1 }, uSat: { value: 1.12 }, uBlur: { value: 0 }, uAspect: { value: 1.7 } },
     vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }',
     fragmentShader: /* glsl */`varying vec2 v; uniform sampler2D tDiffuse; uniform float uExp,uSat,uBlur,uAspect;

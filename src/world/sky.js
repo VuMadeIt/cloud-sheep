@@ -77,7 +77,7 @@ export class Sky {
           vec3 c=mix(horizon,mid,smoothstep(-.05,.30,y)); c=mix(c,zenith,smoothstep(.22,.95,y)); c=mix(c,mix(horizon,mid,.35),smoothstep(.0,-.6,y));
           float s=max(dot(d,uSun),0.); c+=sunCol*(pow(s,6.)*.10+pow(s,60.)*.22)*(1.-uNight*.6);
           // stars, only where it is dark
-          if(uNight>.05){ vec3 g=d*150.; vec3 i=floor(g); float k=h(i); vec3 f=fract(g)-.5-(vec3(h(i+3.),h(i+5.),h(i+9.))-.5)*.5; float tw=.6+.4*sin(uTime*(1.+k*3.)+k*60.); c+=step(.983,k)*smoothstep(.17,.0,length(f))*tw*uNight*uNight*vec3(1.5,1.6,2.); }
+          if(uNight>.05){ vec3 g=d*150.; vec3 i=floor(g); float k=h(i); vec3 f=fract(g)-.5-(vec3(h(i+3.),h(i+5.),h(i+9.))-.5)*.5; float tw=.6+.4*sin(uTime*(1.+k*3.)+k*60.); c+=step(.955,k)*smoothstep(.10+.16*h(i+1.),.0,length(f))*tw*uNight*uNight*vec3(1.5,1.6,2.); }
           float disc=smoothstep(.99965,.99985,s)*(1.-uNight)+smoothstep(.9988,.9991,s)*uNight*.75; c+=sunCol*disc*mix(9.,1.5,uNight);
           float a=uDrift; mat2 R=mat2(cos(a),-sin(a),sin(a),cos(a)); vec3 q=d; q.xz=R*q.xz; q.x=-q.x; q.x=-q.x;
           vec4 k=mix(textureLod(uA,q,0.),textureLod(uB,q,0.),uMix);
