@@ -29,7 +29,7 @@ export class Flock {
   }
   populate() { for (let i = 0; i < 200 && this.list.filter(s => !s.friend).length < this.wildMax; i++) this.spawnWild(true)
     // always something fluffy to meet right outside the gate
-    for (const [id, x, z, w] of [['cotton', -4.6, -10.8, 1.25], ['cotton', 10.6, 7.2, 1.0], ['buttercup', -10.4, 2.6, 1.1]]) this.add(id, offset(HOME, x, z), { wool: w }) }
+    for (const [id, x, z, w] of [['cotton', -7.6, -11.0, 1.25], ['cotton', 10.6, 7.2, 1.0], ['buttercup', -10.4, 2.6, 1.1]]) this.add(id, offset(HOME, x, z), { wool: w }) }
   has(id) { return this.followers.some(s => s.id === id) }
 
   /** take up to n units off; returns what came off */

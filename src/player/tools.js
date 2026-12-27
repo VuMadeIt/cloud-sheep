@@ -10,6 +10,13 @@ function hand(k, p, rot, s = 1, open = false) { // chunky garden glove
   k.tube(open ? [[-.05, 0, .0], [-.085, .02, -.03], [-.095, .045, -.055]] : [[-.048, .0, .01], [-.066, .022, -.03], [-.045, .032, -.065]], .019, GLOVE, 'matte', 8, 8)
   k.torus(.052, .016, '#c4a56f', [0, 0, .062], [0, 0, 0], 'matte'); k.cyl(.052, .085, .34, SLEEVE, [0, -.012, .235], [Math.PI / 2 - .08, 0, 0], 'matte', 18); k.pop()
 }
+// squeeze depth so hands never poke through a sheep that wanders into your face
+const tops = new Map()
+function onTop(m) {
+  if (tops.has(m)) return tops.get(m); const c = m.clone(), prev = m.onBeforeCompile, key = m.customProgramCacheKey?.call(m) || ''
+  c.onBeforeCompile = (s, r) => { prev?.call(m, s, r); s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n gl_Position.z=mix(-gl_Position.w,gl_Position.z,.08);') }
+  c.customProgramCacheKey = () => 'top' + key + m.uuid; tops.set(m, c); return c
+}
 export class Tools {
   constructor(cam) {
     this.root = new THREE.Group(); cam.add(this.root); this.cur = 'vac'; this.swap = 1; this.fire = 0; this.snip = 0; this.sway = new V3(); this.kick = 0
@@ -39,7 +46,7 @@ export class Tools {
       const c = new Kit(); c.cyl(.052, .044, .035, '#e6b877', [0, .066, -.03], [0, 0, 0], 'matte', 20); c.lathe([[.055, 0], [.052, .02], [.03, .038], [0, .044]], '#fff4e2', [0, .082, -.03], undefined, 1, 'satin', 20); for (let i = 0; i < 3; i++) c.ball(.012, '#58c04a', [Math.cos(i * 2.09) * .012, .13, -.03 + Math.sin(i * 2.09) * .012], [1, .5, 1], 'satin', 8); this.foods.cake = c.build() }
     for (const o of Object.values(this.foods)) f.add(o)
     this.items = { vac: v, shears: sh, feed: f }; this.rest = { vac: [.215, -.295, -.56], shears: [.19, -.175, -.52], feed: [.16, -.215, -.46] }; this.base = { vac: [.17, .20, .05], shears: [0, 0, 0], feed: [.1, -.1, 0] }
-    for (const o of Object.values(this.items)) { this.root.add(o); o.traverse(m => { if (m.isMesh) { m.castShadow = false; m.frustumCulled = false } }) }
+    for (const o of Object.values(this.items)) { this.root.add(o); o.traverse(m => { if (m.isMesh) { m.castShadow = false; m.frustumCulled = false; m.material = onTop(m.material) } }) }
     v.scale.setScalar(.68); this.nozzle = new THREE.Object3D(); this.nozzle.position.set(0, .012, -.64); v.add(this.nozzle)
   }
   select(n) { if (n === this.cur) return false; this.next = n; this.swap = Math.min(this.swap, 1); this.dir = -1; return true }
