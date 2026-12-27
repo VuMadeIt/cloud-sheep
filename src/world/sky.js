@@ -45,16 +45,17 @@ export class Sky {
       vertexShader: 'out vec2 v; void main(){ v=position.xy; gl_Position=vec4(position.xy,0.,1.); }',
       fragmentShader: /* glsl */`precision highp float; precision highp sampler3D; in vec2 v; out vec4 o; uniform sampler3D uN; uniform vec3 uSun; uniform int uFace;
         vec3 faceDir(int f, vec2 c){ if(f==0) return vec3(1.,-c.y,-c.x); if(f==1) return vec3(-1.,-c.y,c.x); if(f==2) return vec3(c.x,1.,c.y); if(f==3) return vec3(c.x,-1.,-c.y); if(f==4) return vec3(c.x,-c.y,1.); return vec3(-c.x,-c.y,-1.); }
+        #define N3(q) textureLod(uN,q,0.)
         float dens(vec3 p, bool fine){
           float r=length(p); vec3 d=p/r; float el=d.y;
           // more, taller cloud toward the horizon, broken puffs overhead
           float band=exp(-pow((el-.10)/.30,2.));
-          float cov=texture(uN,p*.66+vec3(.13,.4,.7)).r*.6+texture(uN,p*vec3(1.6,1.3,1.6)+.31).r*.4;
+          float cov=N3(p*.66+vec3(.13,.4,.7)).r*.6+N3(p*vec3(1.6,1.3,1.6)+.31).r*.4;
           float hgt=(r-1.)/.55; float prof=smoothstep(0.,.25,hgt)*smoothstep(1.,.45,hgt);
           float b=(cov-mix(.60,.545,band))*7.*prof-(1.-prof)*.5;
           if(b<-.55) return 0.;
-          float w=texture(uN,p*1.7).g; b+=(w-.56)*1.25;
-          if(fine){ float w2=texture(uN,p*3.7+.2).g; b+=(w2-.52)*.55; float w3=texture(uN,p*9.5).g; b+=(w3-.5)*.24; }
+          float w=N3(p*1.7).g; b+=(w-.56)*1.25;
+          if(fine){ float w2=N3(p*3.7+.2).g; b+=(w2-.52)*.55; float w3=N3(p*9.5).g; b+=(w3-.5)*.24; }
           return clamp(b*4.5,0.,1.); }
         void main(){ vec3 d=normalize(faceDir(uFace,v)); float T=1.,L=0.,A=0.; const int N=56; float dt=.55/float(N);
           float j=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);

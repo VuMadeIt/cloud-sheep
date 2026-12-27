@@ -16,7 +16,7 @@ export function makePost(renderer, scene, camera) {
       vec3 tm(vec3 x){ // filmic with a long clean mid section so greens stay juicy
         const float a=2.35,b=.10,c=2.05,d=.55,e=.16; return clamp((x*(a*x+b))/(x*(c*x+d)+e),0.,1.); }
       void main(){ vec3 c=texture2D(tDiffuse,v).rgb;
-        if(uBlur>.001){ vec3 s=c; float w=1.; for(int i=0;i<20;i++){ float a=float(i)*2.4, r=sqrt(float(i)+.5)/4.5*uBlur*.012; s+=texture2D(tDiffuse,v+vec2(cos(a),sin(a)*uAspect)*r).rgb; w+=1.; } c=s/w; }
+        if(uBlur>.001){ vec3 s=c; float w=1.; for(int i=0;i<20;i++){ float a=float(i)*2.4, r=sqrt(float(i)+.5)/4.5*uBlur*.012; s+=textureLod(tDiffuse,v+vec2(cos(a),sin(a)*uAspect)*r,0.).rgb; w+=1.; } c=s/w; }
         c=tm(c*uExp); float l=dot(c,vec3(.2126,.7152,.0722)); c=max(mix(vec3(l),c,uSat),0.);
         vec2 q=(v-.5)*vec2(1.05,1.); c*=1.-dot(q,q)*.22;
         c=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c));

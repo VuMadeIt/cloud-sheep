@@ -28,7 +28,7 @@ export class UI {
     $('#veil').addEventListener('click', (e) => { if (e.target.id === 'veil') this.close() })
   }
   loading(p) { $('#title .load i').style.width = p * 100 + '%' }
-  ready(fn) { const b = $('#title .btn'); b.disabled = false; b.textContent = this.g.state.met ? 'Back to the flock' : 'Start shearing'; $('#title .load').style.visibility = 'hidden'; b.onclick = fn; b.focus({ preventScroll: true }) }
+  ready(fn) { const b = $('#title .btn'); b.disabled = false; b.textContent = this.g.state.met ? 'Back to the flock' : 'Start shearing'; $('#title .load').style.visibility = 'hidden'; b.onclick = fn }
   begin() { $('#title').classList.add('off'); $('#hud').classList.remove('off') }
   put(k, v, fn) { if (this.last[k] !== v) { this.last[k] = v; fn(v) } }
   tick(dt) {
@@ -47,7 +47,10 @@ export class UI {
     this.put('sh', [s.uid, f, s.friend, s.follow, Math.round(full / 5)].join(), () => { e.classList.add('on'); e.innerHTML = `${s.friend ? s.name : s.sp.name}<small>${s.friend ? s.sp.name + (s.follow ? ', following you' : '') : RARITY[s.sp.rar].name}, ${full < 12 ? 'freshly shorn' : full < 70 ? 'getting fluffy' : full < 125 ? 'fluffy' : 'giant cotton ball'}</small>${s.friend ? '' : `<div class="hearts">${'♥'.repeat(f)}<span style="opacity:.4">${'♥'.repeat(5 - f)}</span></div>`}` }) }
   gain(n) { const e = $('#gain'); this.gs = (this.gt && this.gs || 0) + n; e.textContent = '+' + Math.round(this.gs); e.classList.add('on'); clearTimeout(this.gt); this.gt = setTimeout(() => { e.classList.remove('on'); this.gt = 0 }, 2200) }
   toast(html, ms = 2600, cls = '') { const d = document.createElement('div'); d.className = 'toast ' + cls; d.innerHTML = html; const T = $('#toasts'); T.append(d); while (T.children.length > 3) T.firstChild.remove(); setTimeout(() => { d.style.transition = 'opacity .4s'; d.style.opacity = 0; setTimeout(() => d.remove(), 400) }, ms) }
-  found(id) { const sp = BY[id]; this.toast(`<img src="${this.g.pics.get(id)}" alt=""><div><b>${sp.name}</b><span>New in your sheep book, ${seen(this.g.state)} of ${SPECIES.length}</span></div>`, 4600, 'new') }
+  found(id) { // one card at a time, the rest wait their turn
+    (this.fq ||= []).push(id); if (this.fq.length === 1) this.nextFound() }
+  nextFound() { const id = this.fq[0]; if (!id) return; setTimeout(() => { this.fq.shift(); this.nextFound() }, 3000)
+    const sp = BY[id]; this.toast(`<img src="${this.g.pics.get(id)}" alt=""><div><b>${sp.name}</b><span>New in your sheep book, ${seen(this.g.state)} of ${SPECIES.length}</span></div>`, 2900, 'new') }
 
   // ---------------- panels
   open(html, cls = '', w = 640) { this.isOpen = true; const v = $('#veil'), keep = $('.card', v)?.scrollTop; v.innerHTML = `<div class="card ${cls}" role="dialog" style="${cls ? '' : `width:min(${w}px,94vw)`}">${html}</div>`; if (keep && this.same) $('.card', v).scrollTop = keep; if (this.same) $('.card', v).style.animation = 'none'; v.classList.add('on'); v.querySelectorAll('[data-x]').forEach(b => b.onclick = () => this.close()); this.g.release(); return v }

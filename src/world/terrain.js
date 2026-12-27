@@ -295,19 +295,19 @@ export function buildTerrainMesh(N = 176) {
       float dirt=1.-smoothstep(-.05,.07,M.g+edge); float bank=1.-smoothstep(.12,.42,M.b+edge*1.3);
       vec3 g=grassTone(D,gz)*mix(.95,.70,gz);
       // packed earth: warm brown, damp blotches, crumbs and pale pebbles
-      float n1=fbm(D*26.), n2=fbm(D*95.), n3=vnoise(D*420.);
-      vec3 e=mix(vec3(.175,.070,.026),vec3(.40,.205,.082),smoothstep(.28,.66,n1*.65+n2*.4));
+      vec3 e=vec3(0.), mud=vec3(0.); if(dirt+bank>.004){ float n1=fbm(D*26.), n2=fbm(D*95.), n3=vnoise(D*420.);
+      e=mix(vec3(.175,.070,.026),vec3(.40,.205,.082),smoothstep(.28,.66,n1*.65+n2*.4));
       e*=.80+.4*n3; e=mix(e,vec3(.15,.065,.030),smoothstep(.58,.70,fbm(D*48.+9.))*.55);
       vec2 c1=cell(D*210.), c2=cell(D*430.);
       float p1=step(.93,c1.y)*smoothstep(.34,.24,c1.x), p2=step(.84,c2.y)*smoothstep(.33,.22,c2.x);
       e=mix(e,vec3(.62,.55,.47)*(.7+.5*h11(c1.y*91.)),max(p1,p2*.85)*step(M.g,-.02));
-      vec3 mud=mix(vec3(.17,.11,.06),vec3(.36,.29,.19),n2)*(.8+.4*n3);
-      mud=mix(mud,vec3(.10,.17,.15),smoothstep(-.1,-1.1,M.b));
+      mud=mix(vec3(.17,.11,.06),vec3(.36,.29,.19),n2)*(.8+.4*n3);
+      mud=mix(mud,vec3(.10,.17,.15),smoothstep(-.1,-1.1,M.b)); }
       vec3 col=mix(g,e,dirt); col=mix(col,mud,bank);
       // soft contact shade where the grass lip meets the path
       col*=1.-.28*smoothstep(.0,-.16,M.g+edge)*smoothstep(-.45,-.16,M.g+edge);
       diffuseColor.rgb=col; gDirt=max(dirt,bank);
-      gBump=vec3(vnoise(D*300.),vnoise(D*300.+31.),vnoise(D*300.+67.))-.5+max(p1,p2)*.0;`,
+      gBump=vec3(vnoise(D*300.),vnoise(D*300.+31.),vnoise(D*300.+67.))-.5;`,
     fnormal: 'normal=normalize(normal+gBump*(.12+.38*gDirt));',
   })
   const pos = new V3(), M = N + 1
