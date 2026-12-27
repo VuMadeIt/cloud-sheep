@@ -98,7 +98,7 @@ export class SheepRig {
     const t = clamp(w / 1.6), e = t ** .8; this.w = w; this.rx = lerp(.31, 1.02, e); this.ry = lerp(.29, .98, e); this.rz = lerp(.40, 1.06, e)
     const y = this.cy = Math.max(.27 + this.ry * .62, this.ry * .94); this.wool.position.y = y; this.wool.scale.set(this.rx, this.ry, this.rz).multiplyScalar(1.04)
     if (this.fuzz) for (const u of [this.fmat.userData.u]) u.uFuzz.value = lerp(.05, .085, e) / 1
-    this.headPos = [y + this.ry * .30 + .06, this.rz * .80 + .085]; this.head.position.set(0, this.headPos[0], this.headPos[1])
+    this.headPos = [y + this.ry * .30 + .06, this.rz * .86 + .11]; this.head.position.set(0, this.headPos[0], this.headPos[1])
     this.tail.scale.setScalar(.11 + e * .05); this.tail.position.set(0, y + this.ry * .15, -this.rz * .98)
     this.wings?.forEach(m => m.position.set(m.userData.s * (this.rx * .75 + .15), y + this.ry * .72, -.05)); if (this.cloud) this.cloud.position.set(0, y + this.ry + .62, 0)
     this.radius = Math.max(this.rx, this.rz) * .92

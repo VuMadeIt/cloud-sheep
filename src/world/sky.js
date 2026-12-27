@@ -117,6 +117,8 @@ export class Sky {
     this.scene.environment = this.envFor(name)
     if (instant) this.now = clonePhase(PHASES[name])
   }
+  /** whole-planet shadows for the title view, tight ones for play */
+  shadows(wide, res) { this.wide = wide; const S = wide ? 50 : 19, c = this.sun.shadow.camera; Object.assign(c, { left: -S, right: S, top: S, bottom: -S, far: wide ? 220 : 90 }); c.updateProjectionMatrix(); if (res && res !== this.sun.shadow.mapSize.x) { this.sun.shadow.mapSize.set(res, res); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null } }
   /** turn the sky with the player so up is always up */
   carry(q) { this.rot.premultiply(q).normalize() }
   update(dt, playerPos) {
@@ -130,11 +132,12 @@ export class Sky {
     u.uSun.value.copy(n.sunV); u.uDrift.value += dt * 0.0022
     u.uInv.value.setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(this.rot.clone().invert()))
     const w = U.uSunDir.value.copy(n.sunV).applyQuaternion(this.rot)
-    this.sun.color.copy(n.sunCol); this.sun.intensity = n.sunI; this.sun.target.position.copy(playerPos); this.sun.position.copy(playerPos).addScaledVector(w, 45)
+    this.sun.color.copy(n.sunCol); this.sun.intensity = n.sunI; const sh = this.wide ? [ZERO, 110] : [playerPos, 45]; this.sun.target.position.copy(sh[0]); this.sun.position.copy(sh[0]).addScaledVector(w, sh[1])
     this.hemi.color.copy(n.sky); this.hemi.groundColor.copy(n.ground); this.hemi.intensity = n.hemiI; this.hemi.position.copy(playerPos).normalize()
     this.scene.environmentIntensity = n.env; this.scene.environmentRotation.setFromQuaternion(this.rot.clone())
     U.uNight.value = n.night; U.uSunCol.value.copy(n.sunCol).multiplyScalar(n.sunI / 3.2)
     this.dome.position.copy(playerPos)
   }
 }
+const ZERO = new V3()
 const clonePhase = (p) => { const o = { ...p }; for (const k in o) if (o[k]?.isColor) o[k] = o[k].clone(); o.sunV = p.sunV.clone(); return o }

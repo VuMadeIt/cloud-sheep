@@ -11,7 +11,7 @@ export class Scatter {
     const m = this.mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length)); m.castShadow = shadow; m.receiveShadow = true; m.frustumCulled = false
     if (list[0]?.c) list.forEach((e, i) => m.setColorAt(i, e.c)); this.update(new V3(0, 1, 0))
   }
-  update(up) { let n = 0; const m = this.mesh; for (const e of this.list) if (e.d.dot(up) > this.range) { m.setMatrixAt(n, e.m); if (e.c) m.setColorAt(n, e.c); n++ } m.count = n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.visible = n > 0 }
+  update(up, all) { let n = 0; const m = this.mesh, lim = all ? -.15 : this.range; for (const e of this.list) if (e.d.dot(up) > lim) { m.setMatrixAt(n, e.m); if (e.c) m.setColorAt(n, e.c); n++ } m.count = n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.visible = n > 0 }
 }
 
 const leafMat = (key, sway, glow) => patch(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), {
@@ -165,6 +165,6 @@ export function buildFlora(quality = 1) {
   const lp = new Kit(); { const g = new THREE.CircleGeometry(.24, 22, .25, 5.8); g.rotateX(-Math.PI / 2); lp.add(g, '#3fa04a', [0, .012, 0], undefined, 1, 'satin'); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; lp.ball(.045, i % 2 ? '#ffd0e6' : '#fff', [.1 + Math.cos(a) * .045, .055, Math.sin(a) * .045], [1, .6, 1], 'satin', 8) } lp.ball(.028, '#ffd23f', [.1, .075, 0], 1, 'satin', 8) }
   for (let i = 0; i < 90; i++) { const phi = r() * 6.283; if (noise3(phi * 2, 8, 0) < 0) continue; const d = riverPoint(phi, (r() - .5) * 2 * (riverWidth(phi) - .55)), M = new THREE.Matrix4(), b = basisAt(d), s = .7 + r() * .7; M.makeBasis(b.x, d, b.z).setPosition(d.clone().multiplyScalar(R + WATER)); M.multiply(new THREE.Matrix4().makeRotationY(r() * 6)).scale(new V3(s, s, s)); if (BRIDGES.some(b => arc(b.d, d) < 2)) continue; ll.push({ d, m: M }) }
   const pads = lp.geo().satin; add(new Scatter(pads, MATS.satin, ll))
-  root.userData = { update: (up) => sc.forEach(s => s.update(up)), keep }
+  root.userData = { update: (up, all) => sc.forEach(s => s.update(up, all)), keep }
   return root
 }
