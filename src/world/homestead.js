@@ -158,8 +158,8 @@ function fence(root, pts) {
 
 function windmill() {
   const g = new THREE.Group(), k = new Kit(); k.cyl(1.75, 1.85, .4, '#a5a198', [0, .1, 0], [0, 0, 0], 'stone', 36)
-  k.lathe([[1.55, .2], [1.38, 1.7], [1.2, 3.4], [1.02, 5.0], [1.0, 5.25]], '#f3eee2', undefined, undefined, 1, 'matte', 40)
-  for (const [y, q] of [[1.95, 1.375], [3.7, 1.185], [5.15, 1.05]]) k.torus(q, .065, '#8c4b34', [0, y, 0], [Math.PI / 2, 0, 0], 'satin', 6.2832, 48)
+  k.lathe([[1.55, .2], [1.38, 1.7], [1.2, 3.4], [1.02, 5.0], [1.0, 5.25]], '#f1e9da', undefined, undefined, 1, 'plaster', 56)
+  for (const [y, q] of [[1.95, 1.345], [3.7, 1.150], [5.12, 1.0]]) k.torus(q, .05, '#8c4b34', [0, y, 0], [Math.PI / 2, 0, 0], 'satin', 6.2832, 48)
   { const r = rng(4); for (let i = 0; i < 26; i++) { const a = r() * 6.28, y = .5 + r() * 4.2, q = 1.55 - y * .105; k.push([Math.sin(a) * q, y, Math.cos(a) * q], [-.1, a, 0]); k.box(.22 + r() * .16, .13, .05, ['#cfc8b8', '#ddd6c6', '#bdb6a8'][i % 3], [0, 0, 0], [0, 0, 0], 'stone', .025); k.pop() } }
   k.lathe([[1.28, 5.2], [1.2, 5.34], [.92, 5.95], [.5, 6.45], [0, 6.7]], '#a13a2b', undefined, undefined, 1, 'satin', 40); k.torus(1.27, .05, '#7d2a20', [0, 5.22, 0], [Math.PI / 2, 0, 0], 'satin'); k.ball(.1, GOLD, [0, 6.75, 0], 1, 'metal')
   // door

@@ -9,7 +9,7 @@ export const PHASES = {
   morning: { label: 'Morning', sun: [-0.44, 0.66, 0.60], sunCol: C('#fff1d6'), sunI: 3.45, sky: C('#a9d4ff'), ground: C('#a3a56e'), hemiI: .80,
     zenith: C('#1866b6'), mid: C('#3a9ade'), horizon: C('#a9d6ee'), lit: C('#f7fafd'), shade: C('#7e9ac2'), night: 0, env: 0.66, exposure: 1.0, bloom: 0.10 },
   golden: { label: 'Golden Hour', sun: [0.80, 0.36, 0.30], sunCol: C('#ffb163'), sunI: 3.9, sky: C('#e7b7c6'), ground: C('#a58448'), hemiI: 0.95,
-    zenith: C('#4a77c4'), mid: C('#e9a58f'), horizon: C('#ffd08a'), lit: C('#ffdcae'), shade: C('#b07f9f'), night: 0.12, env: 0.7, exposure: 1.0, bloom: 0.22 },
+    zenith: C('#2f63b4'), mid: C('#d98f86'), horizon: C('#ffb566'), lit: C('#ffc98f'), shade: C('#84619c'), night: 0.12, env: 0.7, exposure: 1.0, bloom: 0.22 },
   night: { label: 'Night', sun: [-0.42, 0.72, 0.38], sunCol: C('#a9c2ff'), sunI: 1.15, sky: C('#4a63b8'), ground: C('#27406a'), hemiI: 0.85,
     zenith: C('#0a1440'), mid: C('#1b2f74'), horizon: C('#44569e'), lit: C('#8798d6'), shade: C('#2c3a78'), night: 1, env: 0.35, exposure: 1.15, bloom: 0.38 },
 }
@@ -83,7 +83,7 @@ export class Sky {
           float a=uDrift; mat2 R=mat2(cos(a),-sin(a),sin(a),cos(a)); vec3 q=d; q.xz=R*q.xz; q.x=-q.x; q.x=-q.x;
           vec4 k=mix(textureLod(uA,q,0.),textureLod(uB,q,0.),uMix);
           if(k.b>.004&&k.b<.998){ float w=textureLod(uN,q*5.5,0.).g*.6+textureLod(uN,q*14.,0.).g*.4; k.b=clamp(k.b+(w-.5)*1.5*k.b*(1.-k.b)*2.4,0.,1.); k.b=smoothstep(.06,.94,k.b); }
-          { float w=textureLod(uN,q*7.,0.).g; k.r=clamp(k.r+(w-.5)*.22*k.b,0.,1.); }
+          { float w=textureLod(uN,q*7.,0.).g; k.r=clamp(k.r+(w-.5)*.09*k.b,0.,1.); }
           vec3 cl=mix(shade,lit,clamp(k.r*1.15+(k.g-.72)*.5,0.,1.)); cl+=sunCol*pow(s,7.)*.30*(1.-k.b*.6)*(1.-uNight*.7);
           float haze=smoothstep(.16,-.10,y)*.38; cl=mix(cl,horizon,haze);
           c=mix(c,cl,k.b); gl_FragColor=vec4(c,1.); }` })

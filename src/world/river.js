@@ -12,19 +12,23 @@ export function buildRiver() {
     if (i < N) for (let j = 0; j < S; j++) { const a = i * (S + 1) + j; I.push(a, a + 1, a + S + 1, a + 1, a + S + 2, a + S + 1) }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); g.setAttribute('flow', new THREE.Float32BufferAttribute(T, 2)); g.setIndex(I)
-  const mat = patch(new THREE.MeshStandardMaterial({ roughness: 0.16, metalness: 0, transparent: true, side: THREE.DoubleSide, envMapIntensity: 0.55 }), {
+  const mat = patch(new THREE.MeshStandardMaterial({ roughness: 0.13, metalness: 0, transparent: true, side: THREE.DoubleSide, envMapIntensity: 0.30 }), {
     key: 'river', uniforms: { ...U, uMap: terrainTex.map }, pars: 'attribute vec2 flow; varying vec2 vF; varying vec3 vD;', begin: 'vF=flow; vD=normalize(position);',
     fpars: `varying vec2 vF; varying vec3 vD; uniform samplerCube uMap; uniform float uTime,uNight; uniform vec3 uSunCol; ${GLSL_NOISE} vec2 wv; float foam;
       float wave(vec2 p){ return vnoise(vec3(p.x*1.3-uTime*.95,p.y*2.6,uTime*.25))*.6+vnoise(vec3(p.x*3.1-uTime*1.5,p.y*5.2,uTime*.4+9.))*.4; }`,
     color: /* glsl */`
-      vec4 M=textureLod(uMap,normalize(vD),0.); float depth=clamp((${WATER.toFixed(2)}-M.r)/1.1,0.,1.);
-      vec2 e=vec2(.05,0.); float w0=wave(vF); wv=vec2(wave(vF+e)-w0,wave(vF+e.yx)-w0)*3.2;
-      float ed=1.-smoothstep(.0,.20,depth); float n=vnoise(vec3(vF.x*3.4-uTime*.8,vF.y*6.,uTime*.3));
-      foam=smoothstep(.45,.62,ed*.72+n*.42); float streak=smoothstep(.74,.84,vnoise(vec3(vF.x*.85-uTime*1.05,vF.y*4.2,3.)))*.55; foam=max(foam,streak*(.4+.6*depth));
-      vec3 sh=vec3(.06,.52,.50), dp=vec3(.005,.20,.36); vec3 c=mix(sh,dp,smoothstep(.1,.95,depth)); c*=.85+.5*w0;
-      diffuseColor.rgb=mix(c,vec3(.86,.95,.97),foam); diffuseColor.a=mix(.60,.93,smoothstep(.0,.6,depth)); diffuseColor.a=max(diffuseColor.a,foam)*smoothstep(-.02,.03,depth);`,
-    fnormal: 'normal=normalize(normal+vec3(wv,0.)*.55*(1.-foam));',
-    end: 'float gl=smoothstep(.80,.95,vnoise(vec3(vF*vec2(9.,12.)-vec2(uTime*1.2,0.),uTime*1.7))); outgoingLight+=uSunCol*gl*.35*(1.-foam);',
+      vec4 M=textureLod(uMap,normalize(vD),0.); float depth=clamp((${WATER.toFixed(2)}-M.r)/1.05,0.,1.);
+      vec2 e=vec2(.035,0.); float w0=wave(vF); wv=vec2(wave(vF+e)-w0,wave(vF+e.yx)-w0)*2.6;
+      // clear turquoise shallows over a sandy bed, deep blue-green in the middle
+      vec3 bed=mix(vec3(.30,.36,.22),vec3(.10,.24,.20),vnoise(vec3(vF*3.,2.))); vec3 sh=vec3(.04,.62,.56), dp=vec3(.006,.27,.36);
+      vec3 c=mix(mix(bed,sh,smoothstep(.0,.30,depth)),dp,smoothstep(.22,1.,depth)); c*=.86+.30*w0;
+      // drifting light net
+      vec2 cp=vF*1.9+wv*1.4; float ca=abs(vnoise(vec3(cp-vec2(uTime*.42,0.),uTime*.35))-.5)+abs(vnoise(vec3(cp*1.7+vec2(-uTime*.3,4.),uTime*.4+7.))-.5); ca=pow(1.-min(ca*2.1,1.),5.); c+=vec3(.10,.30,.25)*ca*(1.-smoothstep(.45,1.,depth))*(1.-uNight*.6);
+      float ed=1.-smoothstep(.0,.13,depth), n=vnoise(vec3(vF.x*5.2-uTime*.5,vF.y*9.,uTime*.3))*.6+vnoise(vec3(vF.x*13.-uTime*.7,vF.y*20.,3.))*.4;
+      foam=smoothstep(.50,.62,ed*.70+n*.40)*.9; float line=smoothstep(.035,.0,abs(depth-.17-.05*sin(uTime*.8+vF.x*1.3)-(n-.5)*.10))*.45*smoothstep(.35,.6,n); foam=max(foam,line);
+      diffuseColor.rgb=mix(c,vec3(.80,.90,.90),foam); diffuseColor.a=mix(.45,.94,smoothstep(.0,.55,depth)); diffuseColor.a=max(diffuseColor.a,foam)*smoothstep(-.02,.03,depth);`,
+    fnormal: 'normal=normalize(normal+vec3(wv,0.)*.75*(1.-foam));',
+    end: 'float gl=smoothstep(.86,.97,vnoise(vec3(vF*vec2(10.,14.)-vec2(uTime*1.1,0.),uTime*1.5))); outgoingLight+=uSunCol*gl*.30*(1.-foam); float fr=pow(1.-max(dot(normalize(vViewPosition),normal),0.),4.); outgoingLight-=reflectedLight.indirectSpecular*(1.-.10-.24*fr); diffuseColor.a=mix(diffuseColor.a,1.,fr*.5);',
   })
   const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.renderOrder = 2; m.name = 'river'; return m
 }

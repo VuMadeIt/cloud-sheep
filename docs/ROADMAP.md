@@ -14,6 +14,7 @@ Each item can be pasted into a fresh Claude Code session on its own.
 - [x] **9. Zoology.** Sheep book, discovery, friendship, followers, crossbreeding, Cloud Eggs, weather sheep talents.
 - [x] **10. Sound.** Towball music per time of day, wind, chimes, river, fire, baas, tool sounds.
 - [x] **11. Checks.** Headless screenshots, scripted playtest, build smoke test.
+- [x] **11b. Graphics pass.** New picture pipeline, wood/stone/plaster/dirt detail, bark, combed grass, oval leaves, plush wool, clear river with rocks, richer golden hour, sharpness floor.
 
 ## Next, in rough order of value
 - [ ] **12. Real-machine tuning.** Play for ten minutes on the owner's laptop. Note frame rate on Lush and anything that feels too slow, too dear or too easy. Adjust `state.js` prices and `flock.js` growth rate.

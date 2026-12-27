@@ -12,6 +12,11 @@ Read `docs/ROADMAP.md` first: it splits the project into small prompts, with wha
 - `src/game/game.js` ties input, tools, economy, press, pen and nest together. `state.js` has prices, upgrades, goals and saving.
 - `src/ui/ui.js` is the HUD and panels, plain HTML.
 
+- `src/core/post.js` is the picture pipeline: MSAA scene, contact shading, bloom, colour grade, FXAA and sharpening. `src/core/util.js` `vnoise` reads a baked 3D noise texture; keep shader noise on it, hashing is what made frames slow.
+
+## Speed budget
+The owner plays on an Intel Arc 140V laptop at 1440x900, 2x pixels. Target is 17 ms a frame at pixel ratio 1.65 (`Q.high`). `game.js` may lower sharpness when frames run long, but never below 78%. `envMapIntensity` does nothing with `scene.environment`; dim reflections in the shader (see `river.js`).
+
 ## Checking work
 `npm run dev`, then `node tools/shoot.mjs out.jpg "go(at(0,3),at(0,-5));snap()"` takes a headless screenshot (`?test` mode, helpers in `tools/helpers.js`). `node tools/shoot.mjs - "playtest()"` plays the whole loop and prints a report. `node tools/smoke.mjs` runs the built game (`npm run build && npm run preview`). Set `CHROME` if Chrome is not at `/usr/bin/google-chrome`.
 

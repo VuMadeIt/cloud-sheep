@@ -51,7 +51,7 @@ export class Flock {
       s.wool = Math.min(1.6, s.wool + dt * .0105 * wool * (.55 + s.fed) * sunny * (s.wool > 1 ? .45 : 1) * (lamb ? .4 : 1)); s.fed = Math.max(0, s.fed - dt / 110)
       if (dist > 40) { if (s.rig) s.rig.root.visible = false; if (s.follow) this.recall(s); continue }
       if (!s.rig) { if (made++) continue; s.rig = new SheepRig(s.id, g.quality.fuzz); if (s.dye) s.rig.dye(s.dye); g.scene.add(s.rig.root) }
-      s.rig.root.visible = true
+      s.rig.root.visible = true; s.rig.far(dist > 6)
       this.think(s, dt, t, dist, fol); this.move(s, dt, P)
       // looks
       const size = lerp(.45, 1, s.age); s.rig.set(s.wool); s.rad = s.rig.radius * size; s.squash = damp(s.squash, 0, 9, dt); s.jig = damp(s.jig, 0, 7, dt)
@@ -99,7 +99,7 @@ export class Flock {
       s.roll = fluffy > .1 && !s.follow ? (s.roll || 0) + s.f.dot(s.v) * dt * fluffy * .8 : damp(s.roll || 0, 0, 4, dt) } else s.roll = damp(s.roll || 0, Math.round((s.roll || 0) / 6.283) * 6.283, 3, dt)
     const gh = wet ? WATER - .12 + Math.sin(U.uTime.value * 2 + s.seed) * .05 : Math.max(standHeight(s.d), WATER - .1)
     const prev = s.gh ?? gh; s.gh = gh; if (s.y > 0) s.y = Math.max(0, s.y + (prev - gh)); else s.gh = damp(prev, gh, 18, dt)
-    if (s.y <= 0 && s.vy < 0) { const hit = -s.vy; s.y = 0; s.squash = Math.min(.32, hit * .055 + fluffy * .08); s.vy = 0; if (fluffy > .1 && hit > 2.4 && s.v.length() > 1) { s.vy = hit * .52; s.y = .001 } if (wet) this.g.motes.burst(this.at(s, .1), 6, { kind: 'dot', color: '#dff6ff', size: .07, life: .5, spread: 1.6, up: 1.6, grav: 6 }) }
+    if (s.y <= 0 && s.vy < 0) { const hit = -s.vy; s.y = 0; s.squash = Math.min(.32, hit * .055 + fluffy * .08); s.vy = 0; if (fluffy > .1 && hit > 2.4 && s.v.length() > 1) { s.vy = hit * .5; s.y = .001; s.v.multiplyScalar(.5) } if (wet) this.g.motes.burst(this.at(s, .1), 6, { kind: 'dot', color: '#dff6ff', size: .07, life: .5, spread: 1.6, up: 1.6, grav: 6 }) }
     if (this.g.padCheck && s.wool > .5 && !s.pen && s.y < .4) this.g.padCheck(s)
   }
   weather(s, dt, size) {

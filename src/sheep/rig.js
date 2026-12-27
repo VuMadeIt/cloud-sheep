@@ -12,11 +12,11 @@ function woolGeo(detail) {
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); let m = 9; for (const q of pts) { const d = v.distanceTo(q); if (d < m) m = d } const h = Math.sqrt(Math.max(0, 1 - (m / .34) ** 2)); puff[i] = h; v.multiplyScalar(.86 + h * .15); p.setXYZ(i, v.x, v.y, v.z) }
   g.setAttribute('puff', new THREE.BufferAttribute(puff, 1)); g.computeVertexNormals(); return g
 }
-let G0, G1
+let G0, G1, G2 // G2: fewer fuzz layers, for sheep a few steps away
 const SHELLS = 11
 function geos() {
-  if (G0) return; G0 = woolGeo(20); const s = woolGeo(12); G1 = new THREE.InstancedBufferGeometry(); for (const k in s.attributes) G1.setAttribute(k, s.attributes[k]); G1.setIndex(s.index)
-  G1.setAttribute('shell', new THREE.InstancedBufferAttribute(new Float32Array(SHELLS).map((_, i) => (i + 1) / SHELLS), 1)); G1.instanceCount = SHELLS
+  if (G0) return; G0 = woolGeo(20); const fuzz = (det, n) => { const s = woolGeo(det), g = new THREE.InstancedBufferGeometry(); for (const k in s.attributes) g.setAttribute(k, s.attributes[k]); g.setIndex(s.index); g.setAttribute('shell', new THREE.InstancedBufferAttribute(new Float32Array(n).map((_, i) => (i + 1) / n), 1)); g.instanceCount = n; return g }
+  G1 = fuzz(12, SHELLS); G2 = fuzz(11, 8)
 }
 const PATTERN = /* glsl */`
   vec3 hue(float h){ return clamp(abs(mod(h*6.+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.); }
@@ -92,6 +92,7 @@ export class SheepRig {
     if (sp.acc === 'cloud') { const k = new Kit(); for (const [x, y, z, q] of [[0, 0, 0, .2], [.2, -.03, .03, .15], [-.2, -.03, 0, .16], [.08, .06, -.1, .15], [-.08, .05, .1, .15]]) k.ball(q, '#cfd8ea', [x, y, z], [1, .8, 1], 'matte', 14); this.cloud = k.build(); this.body.add(this.cloud) }
     this.set(1)
   }
+  far(v) { if (this.fuzz) this.fuzz.geometry = v ? G2 : G1 }
   dye(hex) { for (const m of [this.mat, this.fmat]) if (m) { m.userData.u.uDyeAmt.value = hex ? 1 : 0; if (hex) m.userData.u.uDye.value.set(hex) } }
   /** wool: 0 shorn .. 1 fluffy .. 1.6 rolling cotton ball */
   set(w) {

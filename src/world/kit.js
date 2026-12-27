@@ -19,6 +19,7 @@ export const MATS = {
   wood: patch(std({ roughness: 0.74, envMapIntensity: 0.5 }), base('wood', `{ ${FADE} vec3 q=vG.xyz+vG.w*17.; float wob=vnoise(q*vec3(3.,1.1,3.))*2.2; float rr=(q.x*15.+q.z*9.+wob*2.4+vnoise(q*vec3(9.,.6,9.))*2.); float rings=.5+.5*sin(rr*3.1416); rings=mix(rings,vnoise(vec3(q.x*22.,q.y*1.1,q.z*22.)),.45);
       float fib=mix(.5,vnoise(vec3(q.x*95.,q.y*3.2,q.z*95.)),f1), fine=mix(.5,vnoise(vec3(q.x*240.,q.y*9.,q.z*240.)),f2); float kn=smoothstep(.16,.03,length(vec2(fract(q.y*.55+vG.w*3.)-.5,(q.x+q.z)*2.2-.1)));
       vec3 c=diffuseColor.rgb; float l=dot(c,vec3(.33)); float g=rings*.55+fib*.32+fine*.13; c*=.56+.84*g; c=mix(c,c*vec3(.60,.52,.50),kn*.75); c=mix(c,c*vec3(1.12,1.02,.88),smoothstep(.55,.8,rings)*.35); diffuseColor.rgb=c; gH=fib*.42+rings*.25+fine*.16-kn*.2; }`, '.012')),
+  plaster: patch(std({ roughness: 0.92, envMapIntensity: 0.4 }), base('plaster', `{ ${FADE} float n=fbm(vO*1.7), m=fbm(vO*9.), s=mix(.5,vnoise(vO*48.),f1); vec3 c=diffuseColor.rgb; c*=.80+.20*n+.12*m; c=mix(c,c*vec3(.93,.86,.74),smoothstep(.45,.7,n)*.6); diffuseColor.rgb=c; gH=m*1.1+s*.30; }`, '.030')),
   stone: patch(std({ roughness: 0.88, envMapIntensity: 0.45 }), base('stone', `{ ${FADE} float n=fbm(vO*3.2), m=fbm(vO*14.), s=mix(.5,vnoise(vO*60.),f1), t=mix(.5,vnoise(vO*190.),f2); vec3 c=diffuseColor.rgb; c*=.60+.42*n+.26*m+.18*s+.10*t; c=mix(c,c*vec3(.52,.50,.48),smoothstep(.66,.74,s)*.45*f1); c=mix(c,min(c*1.45,vec3(.9)),smoothstep(.70,.80,t)*.4*f2); c=mix(c,c*vec3(1.08,1.0,.86),smoothstep(.5,.7,n)*.5); diffuseColor.rgb=c; gH=n*.9+m*.65+s*.22+t*.10; }`, '.022')),
   gloss: patch(std({ roughness: 0.22, metalness: 0.0, envMapIntensity: 1.15 }), base('gloss', `{ float n=fbm(vO*4.); diffuseColor.rgb*=.93+.14*n; gH=0.; }`, '')),
   satin: patch(std({ roughness: 0.46, envMapIntensity: 0.8 }), base('satin', `{ ${FADE} float n=fbm(vO*7.), m=mix(.5,vnoise(vO*60.),f1); diffuseColor.rgb*=.86+.18*n+.09*m; gH=n*.2+m*.08; }`, '.006')),
@@ -52,10 +53,10 @@ export class Kit {
   }
   box(w, h, d, color, p, rot, mat = 'matte', rad = 0.03, vary = 0) { if (mat === 'matte') mat = 'wood'; return this.add(new RoundedBoxGeometry(w, h, d, 3, Math.min(rad, w * .49, h * .49, d * .49)), color, p, rot, 1, mat, vary) }
   cyl(r1, r2, h, color, p, rot, mat = 'matte', seg = 28, vary = 0) { if (mat === 'matte') mat = 'wood'; return this.add(new THREE.CylinderGeometry(r1, r2, h, seg), color, p, rot, 1, mat, vary) }
-  ball(rad, color, p, s = 1, mat = 'matte', seg = 20) { return this.add(new THREE.SphereGeometry(rad, seg, Math.ceil(seg * .7)), color, p, [0, 0, 0], s, mat) }
+  ball(rad, color, p, s = 1, mat = 'matte', seg = 20) { seg = Math.max(seg, rad > .08 ? 28 : rad > .03 ? 18 : 10); return this.add(new THREE.SphereGeometry(rad, seg, Math.ceil(seg * .7)), color, p, [0, 0, 0], s, mat) }
   torus(R, t, color, p, rot, mat = 'gloss', arc = Math.PI * 2, seg = 40) { return this.add(new THREE.TorusGeometry(R, t, 10, seg, arc), color, p, rot, 1, mat) }
   tube(pts, rad, color, mat = 'matte', seg = 24, rs = 8) { return this.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), seg, rad, rs), color, undefined, undefined, 1, mat) }
-  lathe(pts, color, p, rot, s = 1, mat = 'matte', seg = 28) { return this.add(new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(...q)), seg), color, p, rot, s, mat) }
+  lathe(pts, color, p, rot, s = 1, mat = 'matte', seg = 36) { return this.add(new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(...q)), seg), color, p, rot, s, mat) }
   geo() { const o = {}; for (const k in this.b) o[k] = mergeGeometries(this.b[k]); return o }
   build(shadow = true) {
     const g = new THREE.Group()
