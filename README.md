@@ -2,6 +2,8 @@
 
 A tiny planet covered in bouncy pastel sheep whose wool never stops growing. Vacuum it, snip it, press it into bales, feed and befriend the flock, and crossbreed your way through a 20-page sheep book.
 
+![The home base in the morning](docs/morning.jpg)
+
 Runs in a desktop browser. Everything you see is generated in code with Three.js: no model or texture files.
 
 ## Play
