@@ -12,7 +12,7 @@ export function buildRiver() {
     if (i < N) for (let j = 0; j < S; j++) { const a = i * (S + 1) + j; I.push(a, a + 1, a + S + 1, a + 1, a + S + 2, a + S + 1) }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); g.setAttribute('flow', new THREE.Float32BufferAttribute(T, 2)); g.setIndex(I)
-  const mat = patch(new THREE.MeshStandardMaterial({ roughness: 0.12, metalness: 0, transparent: true, side: THREE.DoubleSide, envMapIntensity: 1.25 }), {
+  const mat = patch(new THREE.MeshStandardMaterial({ roughness: 0.16, metalness: 0, transparent: true, side: THREE.DoubleSide, envMapIntensity: 0.55 }), {
     key: 'river', uniforms: { ...U, uMap: terrainTex.map }, pars: 'attribute vec2 flow; varying vec2 vF; varying vec3 vD;', begin: 'vF=flow; vD=normalize(position);',
     fpars: `varying vec2 vF; varying vec3 vD; uniform samplerCube uMap; uniform float uTime,uNight; uniform vec3 uSunCol; ${GLSL_NOISE} vec2 wv; float foam;
       float wave(vec2 p){ return vnoise(vec3(p.x*1.3-uTime*.95,p.y*2.6,uTime*.25))*.6+vnoise(vec3(p.x*3.1-uTime*1.5,p.y*5.2,uTime*.4+9.))*.4; }`,
@@ -20,8 +20,8 @@ export function buildRiver() {
       vec4 M=textureLod(uMap,normalize(vD),0.); float depth=clamp((${WATER.toFixed(2)}-M.r)/1.1,0.,1.);
       vec2 e=vec2(.05,0.); float w0=wave(vF); wv=vec2(wave(vF+e)-w0,wave(vF+e.yx)-w0)*3.2;
       float ed=1.-smoothstep(.0,.20,depth); float n=vnoise(vec3(vF.x*3.4-uTime*.8,vF.y*6.,uTime*.3));
-      foam=smoothstep(.45,.62,ed*.72+n*.42); float streak=smoothstep(.70,.80,vnoise(vec3(vF.x*.85-uTime*1.05,vF.y*4.2,3.)))*.55; foam=max(foam,streak*(.4+.6*depth));
-      vec3 sh=vec3(.10,.50,.50), dp=vec3(.010,.155,.285); vec3 c=mix(sh,dp,smoothstep(.1,.95,depth)); c*=.85+.5*w0;
+      foam=smoothstep(.45,.62,ed*.72+n*.42); float streak=smoothstep(.74,.84,vnoise(vec3(vF.x*.85-uTime*1.05,vF.y*4.2,3.)))*.55; foam=max(foam,streak*(.4+.6*depth));
+      vec3 sh=vec3(.06,.52,.50), dp=vec3(.005,.20,.36); vec3 c=mix(sh,dp,smoothstep(.1,.95,depth)); c*=.85+.5*w0;
       diffuseColor.rgb=mix(c,vec3(.86,.95,.97),foam); diffuseColor.a=mix(.60,.93,smoothstep(.0,.6,depth)); diffuseColor.a=max(diffuseColor.a,foam)*smoothstep(-.02,.03,depth);`,
     fnormal: 'normal=normalize(normal+vec3(wv,0.)*.55*(1.-foam));',
     end: 'float gl=smoothstep(.80,.95,vnoise(vec3(vF*vec2(9.,12.)-vec2(uTime*1.2,0.),uTime*1.7))); outgoingLight+=uSunCol*gl*.35*(1.-foam);',

@@ -97,7 +97,7 @@ const MIX = { home: [4, 2, 3, 3, 0], rise: [1, 1, 3, 9, 0], clover: [2, 0, 7, 1,
 export const stoneSlab = (seed, th = .11) => {
   const g = new THREE.LatheGeometry([[.99, -.12], [1, th * .25], [.93, th * .72], [.80, th * .95], [.55, th], [0, th]].map(p => new THREE.Vector2(...p)), 30), p = g.attributes.position
   for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + .10 * Math.sin(a * 2 + seed) + .07 * Math.sin(a * 3 + seed * 2.3) + .035 * Math.sin(a * 5 + seed * 4); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k) }
-  const n = g.toNonIndexed(); n.deleteAttribute('uv'); n.deleteAttribute('normal'); g.computeVertexNormals(); const o = g.toNonIndexed(); o.deleteAttribute('uv'); return colorAttr(o, (c) => c.set('#c9c5ba'))
+  const n = g.toNonIndexed(); n.deleteAttribute('uv'); n.deleteAttribute('normal'); g.computeVertexNormals(); const o = g.toNonIndexed(); o.deleteAttribute('uv'); return colorAttr(o, (c) => c.set('#a19d92'))
 }
 const boulder = (seed) => { const g = new THREE.IcosahedronGeometry(1, 5), p = g.attributes.position, v = new V3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = 1 + noise3(v.x * 1.1 + seed, v.y * 1.1, v.z * 1.1) * .45 + noise3(v.x * 3 + seed, v.y * 3, v.z * 3) * .08; v.multiplyScalar(n); v.y *= .72; p.setXYZ(i, v.x, v.y, v.z) } g.deleteAttribute('uv'); g.computeVertexNormals(); const m = mergeWeld(g); return colorAttr(m, (c, x, y) => c.set('#a8a69e').lerp(new THREE.Color('#7f9a55'), clamp(noise3(x * 2, y * 2 + seed, 1) * 1.6 - .1) * clamp(y + .3))) }
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'

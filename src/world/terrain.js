@@ -111,7 +111,8 @@ export const PATHS = []
   const [b0, b1, b2] = BRIDGES
   const link = (...pts) => { let o = []; for (let i = 0; i < pts.length - 1; i++) { const s = wob(pts[i], pts[i + 1], pts[i].straight && pts[i + 1].straight ? 0 : 2.6, i * 3.7 + PATHS.length * 9.1); o = o.concat(i ? s.slice(1) : s) } PATHS.push(o) }
   const bridge = (b) => [b.a, b.b]
-  link(HOME, WINDMILL, P('rise'))
+  { const b = basisAt(WINDMILL), toH = HOME.clone().sub(WINDMILL), hx = toH.dot(b.x), hz = toH.dot(b.z), l = Math.hypot(hx, hz), f = (r, a) => offset(WINDMILL, r * (hx * Math.cos(a) - hz * Math.sin(a)) / l, r * (hz * Math.cos(a) + hx * Math.sin(a)) / l, b)
+    const near = f(3.3, 0), side = arc(f(3.3, 1.5), P('rise')) < arc(f(3.3, -1.5), P('rise')) ? 1 : -1; link(HOME, near, f(3.3, 1.35 * side), P('rise')) }
   link(HOME, ...bridge(b0), P('blossom'))
   link(HOME, P('clover'))
   link(P('rise'), ...bridge(b1), P('moor'))
