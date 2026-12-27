@@ -97,7 +97,7 @@ const MIX = { home: [4, 2, 3, 3, 0], rise: [1, 1, 3, 9, 0], clover: [2, 0, 7, 1,
 export const stoneSlab = (seed, th = .11) => {
   const g = new THREE.LatheGeometry([[.99, -.12], [1, th * .25], [.93, th * .72], [.80, th * .95], [.55, th], [0, th]].map(p => new THREE.Vector2(...p)), 30), p = g.attributes.position
   for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + .10 * Math.sin(a * 2 + seed) + .07 * Math.sin(a * 3 + seed * 2.3) + .035 * Math.sin(a * 5 + seed * 4); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k) }
-  const n = g.toNonIndexed(); n.deleteAttribute('uv'); n.deleteAttribute('normal'); g.computeVertexNormals(); const o = g.toNonIndexed(); o.deleteAttribute('uv'); return colorAttr(o, (c) => c.set('#a19d92'))
+  const n = g.toNonIndexed(); n.deleteAttribute('uv'); n.deleteAttribute('normal'); g.computeVertexNormals(); const o = g.toNonIndexed(); o.deleteAttribute('uv'); return colorAttr(o, (c) => c.set('#a39c8c'))
 }
 const boulder = (seed) => { const g = new THREE.IcosahedronGeometry(1, 5), p = g.attributes.position, v = new V3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = 1 + noise3(v.x * 1.1 + seed, v.y * 1.1, v.z * 1.1) * .45 + noise3(v.x * 3 + seed, v.y * 3, v.z * 3) * .08; v.multiplyScalar(n); v.y *= .72; p.setXYZ(i, v.x, v.y, v.z) } g.deleteAttribute('uv'); g.computeVertexNormals(); const m = mergeWeld(g); return colorAttr(m, (c, x, y) => c.set('#a8a69e').lerp(new THREE.Color('#7f9a55'), clamp(noise3(x * 2, y * 2 + seed, 1) * 1.6 - .1) * clamp(y + .3))) }
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -134,13 +134,12 @@ export function buildFlora(quality = 1) {
 
   // --- stepping stones along every path
   const S = [1, 4, 9].map(s => stoneSlab(s)), sl = S.map(() => []); let seen = []
-  for (const path of PATHS) { let acc = 9, side = 1
-    for (let i = 1; i < path.length; i++) { acc += arc(path[i - 1], path[i]); const d = path[i]; if (acc < 1.02) continue
-      const t = terrain(d.x, d.y, d.z); if (t.river < .55 || bridgeAt(d, .35) || arc(d, H) < 7.6 || YARDS.slice(1).some(y => arc(d, y.d) < y.r - .3)) continue
-      acc = 0; side = -side; const tan = path[Math.min(i + 1, path.length - 1)].clone().sub(path[i - 1]).normalize(), nrm = new V3().crossVectors(d, tan), pd = d.clone().addScaledVector(nrm, side * (.12 + r() * .14) / R).normalize()
-      if (seen.some(q => arc(q, pd) < .85)) continue; seen.push(pd)
-      const s = .43 + r() * .15, m = plant(pd, r() * 6.28, 1, .035, .95).scale(new V3(s * 1.12, .95, s)); sl[Math.floor(r() * 3)].push({ d: pd, m, c: new THREE.Color().setScalar(.88 + r() * .2) })
-      if (r() < .3) { const e = d.clone().addScaledVector(nrm, -side * .62 / R).normalize(), q = .2 + r() * .1; if (!seen.some(z => arc(z, e) < .62)) { seen.push(e); sl[Math.floor(r() * 3)].push({ d: e, m: plant(e, r() * 6, 1, .04, .95).scale(new V3(q, .85, q)), c: new THREE.Color().setScalar(.85 + r() * .2) }) } } } }
+  for (const path of PATHS) for (let i = 2; i < path.length - 2; i += 1) for (let n = 0; n < 3; n++) {
+    // flat stones tumbled two or three abreast, edges nearly touching
+    const d = path[i], nrm = new V3().crossVectors(d, path[i + 2].clone().sub(path[i - 2]).normalize()), e = d.clone().addScaledVector(nrm, (r() - .5) * 1.05 / R).normalize(), s = n < 2 ? .34 + r() * .20 : .17 + r() * .1
+    const t = terrain(e.x, e.y, e.z); if (t.river < .6 || t.dirt > -s * .5 || bridgeAt(e, .3) || arc(e, H) < 7.4 || YARDS.slice(1).some(y => arc(e, y.d) < y.r - .2) || r() < .12) continue
+    if (seen.some(q => arc(q.d, e) < (q.s + s) * .93)) continue; seen.push({ d: e, s })
+    sl[Math.floor(r() * 3)].push({ d: e, m: plant(e, r() * 6.28, 1, .03 - r() * .02, .95).scale(new V3(s * 1.1, .8 + r() * .25, s)), c: new THREE.Color().setScalar(.84 + r() * .2) }) }
   S.forEach((g, i) => add(new Scatter(g, MATS.stone, sl[i], { shadow: true, range: 34 })))
 
   // --- loose pebbles on bare earth and the river shore
@@ -149,10 +148,10 @@ export function buildFlora(quality = 1) {
   add(new Scatter(pg, MATS.stone, pl, { range: 20 }))
 
   // --- flowers in drifts
-  const F = FLOWERS.map(() => []), total = Math.round(8200 * quality)
-  for (let i = 0, c = 0; i < 60000 && c < total; i++) { const d = rnd(), t = noise3(d.x * 7 + 5, d.y * 7, d.z * 7) + noise3(d.x * 17, d.y * 17, d.z * 17) * .5; if (t < .12 + r() * .25 || !ok(d, .22, .7)) continue
+  const F = FLOWERS.map(() => []), total = Math.round(11500 * quality)
+  for (let i = 0, c = 0; i < 90000 && c < total; i++) { const d = rnd(), t = noise3(d.x * 7 + 5, d.y * 7, d.z * 7) + noise3(d.x * 17, d.y * 17, d.z * 17) * .5; if (t < (arc(d, H) < 24 ? -.12 : .1) + r() * .25 || !ok(d, .22, .7)) continue
     const mx = MIX[regionAt(d).id]; let best = 0, m = -9; for (let k = 0; k < 5; k++) { const v = mx[k] * (.6 + noise3(d.x * 9 + k * 13, d.y * 9, d.z * 9 + k) * 1.6) * (.5 + r()); if (v > m) { m = v; best = k } }
-    const up = d.clone(), M = plant(d, r() * 6.28, .85 + r() * .5); M.multiply(new THREE.Matrix4().makeRotationX((r() - .5) * .35)); F[best].push({ d, m: M }); c++ }
+    const up = d.clone(), M = plant(d, r() * 6.28, 1.05 + r() * .55); M.multiply(new THREE.Matrix4().makeRotationX((r() - .5) * .35)); F[best].push({ d, m: M }); c++ }
   FLOWERS.forEach((g, i) => add(new Scatter(g, PETAL, F[i], { range: 27 })))
 
   // --- reeds and lily pads

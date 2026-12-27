@@ -274,7 +274,7 @@ export function regrow(n = 1) { let any = false; for (const g of grazeData) for 
 export const GRASS_COLOR = /* glsl */`
 vec3 grassTone(vec3 d, float graze){
   float big=vnoise(d*7.+4.), mid=vnoise(d*19.), sm=vnoise(d*70.);
-  vec3 deep=vec3(.030,.235,.022), fresh=vec3(.105,.37,.024), sunny=vec3(.25,.46,.035);
+  vec3 deep=vec3(.035,.215,.036), fresh=vec3(.105,.345,.045), sunny=vec3(.25,.44,.070);
   vec3 c=mix(deep,fresh,smoothstep(.22,.55,big+(mid-.5)*.35));
   c=mix(c,sunny,smoothstep(.5,.85,big*.75+mid*.35)*.8);
   c*=.88+.24*sm;

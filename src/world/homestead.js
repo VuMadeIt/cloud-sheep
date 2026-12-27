@@ -7,7 +7,7 @@ import { crown, LEAF } from './flora.js'
 
 const H = REGIONS[0].d
 export const SPOT = {} // name -> { d, matrix }
-const RED = '#b3221d', RED2 = '#d23a2c', CREAM = '#f4ecdc', NAVY = '#2b3854', WOOD = '#a86a3a', DARK = '#1d1a1c', GOLD = '#f2b21c', BLUE = '#1f9fe0'
+const RED = '#b3221d', RED2 = '#d23a2c', CREAM = '#f4ecdc', NAVY = '#2b3854', WOOD = '#a86a3a', DARK = '#1d1a1c', GOLD = '#f2b21c', BLUE = '#1a88d6'
 
 /** place a built group facing the yard centre and remember it */
 function place(root, name, g, x, z, { face = H, turn = 0, solid = 0, sink = 0.02 } = {}) {
@@ -44,7 +44,7 @@ function barn() {
 
 function press() { // the wool press: hopper in, bale out of the cannon
   const g = new THREE.Group(), k = new Kit()
-  k.box(2.7, .24, 2.1, '#b9b8b4', [0, .08, 0], [0, 0, 0], 'stone', .05)
+  k.box(2.7, .24, 2.1, '#a3a29c', [0, .08, 0], [0, 0, 0], 'stone', .05)
   for (const x of [-.55, .55]) for (const z of [-.34, .34]) k.box(.17, .62, .17, '#1c1c20', [x, .42, z], [0, 0, 0], 'satin', .025)
   k.box(1.52, 1.06, 1.06, BLUE, [0, 1.14, 0], [0, 0, 0], 'gloss', .12); k.box(1.57, .15, 1.11, CREAM, [0, 1.25, 0], [0, 0, 0], 'gloss', .04)
   for (const x of [-.58, .58]) for (const y of [.80, 1.52]) k.cyl(.045, .045, .06, GOLD, [x, y, .54], [Math.PI / 2, 0, 0], 'metal', 6)

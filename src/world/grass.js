@@ -59,7 +59,7 @@ export function buildGrass(quality = 1) {
         gN=normalize(D+side*position.x*.22+fwd*.12);
         objectNormal=gN; vY=y;
         vec3 gt=grassTone(D,gz);
-        vCol=mix(gt*.52,gt*1.22+vec3(.075,.075,.004),pow(y,1.2))*(.86+.3*h.w)*(.86+gust*.32*uWind);
+        vCol=mix(gt*.40,gt*1.25+vec3(.075,.080,.026),pow(y,1.1))*(.86+.3*h.w)*(.86+gust*.32*uWind);
       }`,
       begin: 'transformed=gP;',
       fpars: 'varying vec3 vCol; varying float vY; uniform vec3 uSunCol;',

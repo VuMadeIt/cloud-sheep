@@ -6,8 +6,8 @@ import { V3, lerp, rng, U, clamp } from '../core/util.js'
 const C = (h) => new THREE.Color(h)
 // everything that changes between Morning / Golden Hour / Night
 export const PHASES = {
-  morning: { label: 'Morning', sun: [0.52, 0.80, 0.42], sunCol: C('#fff1d6'), sunI: 3.5, sky: C('#a9d4ff'), ground: C('#7fae5a'), hemiI: 1.15,
-    zenith: C('#0f62b8'), mid: C('#3a9ade'), horizon: C('#a9d6ee'), lit: C('#f7fafd'), shade: C('#7e9ac2'), night: 0, env: 0.75, exposure: 1.0, bloom: 0.10 },
+  morning: { label: 'Morning', sun: [0.52, 0.80, 0.42], sunCol: C('#fff1d6'), sunI: 3.5, sky: C('#a9d4ff'), ground: C('#7fae5a'), hemiI: .92,
+    zenith: C('#1866b6'), mid: C('#3a9ade'), horizon: C('#a9d6ee'), lit: C('#f7fafd'), shade: C('#7e9ac2'), night: 0, env: 0.66, exposure: 1.0, bloom: 0.10 },
   golden: { label: 'Golden Hour', sun: [0.80, 0.36, 0.30], sunCol: C('#ffb163'), sunI: 3.9, sky: C('#e7b7c6'), ground: C('#a58448'), hemiI: 0.95,
     zenith: C('#4a77c4'), mid: C('#e9a58f'), horizon: C('#ffd08a'), lit: C('#ffdcae'), shade: C('#b07f9f'), night: 0.12, env: 0.7, exposure: 1.0, bloom: 0.22 },
   night: { label: 'Night', sun: [-0.42, 0.72, 0.38], sunCol: C('#a9c2ff'), sunI: 1.15, sky: C('#4a63b8'), ground: C('#27406a'), hemiI: 0.85,
