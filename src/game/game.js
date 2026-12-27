@@ -38,11 +38,15 @@ export class Game {
     this.flora = buildFlora(this.quality.flora); S.add(this.flora); ui.loading(.75); await nextFrame()
     this.sky = new Sky(this.r, S, this.quality.sky); this.sky.set(PH.includes(this.state.phase) ? this.state.phase : 'morning', true); this.sound.phase = this.sky.phase; this.sky.shadows(true, this.quality.shadow)
     this.motes = new Motes(); this.puffs = new Puffs(); this.planet = neighbourPlanet(this.sky); S.add(this.motes.mesh, this.puffs.mesh, this.planet); this.critters = new Critters(S, this.motes)
-    this.player = new Player(this.cam, this.sky); this.player.boots = this.state.up.boots; this.tools = new Tools(this.cam); this.tools.root.visible = false; this.flock = new Flock(this)
+    this.player = new Player(this.cam, this.sky); this.player.boots = this.state.up.boots; if (this.state.at) this.place(this.state.at); this.tools = new Tools(this.cam); this.tools.root.visible = false; this.flock = new Flock(this)
     for (const f of this.state.flock) this.flock.add(f.id, new V3(...f.d), { ...f, d: new V3(...f.d), friend: true, home: HOME.clone(), rig: null }); this.flock.populate(); this.makeBale(); this.makeEgg()
     this.pics = new Portraits(this.r, this.sky.envFor('morning')); this.post = makePost(this.r, S, this.cam); this.resize(); addEventListener('resize', () => this.resize()); this.input(); this.applySettings(); ui.loading(.9); await nextFrame()
-    this.step(0.016); if (!this.test) { this.render(); this.warm = ['bramble', ...SPECIES.map(s => s.id)] } ui.loading(1); this.last = performance.now(); if (!this.test) this.r.setAnimationLoop(() => this.loop()); ui.ready(() => this.begin()); window.ready = true
+    this.step(0.016); if (!this.test) { this.render(); this.warm = ['bramble', ...SPECIES.map(s => s.id)] } ui.loading(1); this.last = performance.now(); if (!this.test) this.r.setAnimationLoop(() => this.loop()); ui.ready(() => this.begin()); window.ready = true; if (this.hot?.play) this.resume()
   }
+  place(a) { const p = this.player; p.d.fromArray(a.d).normalize(); p.f.fromArray(a.f); p.fixF(); p.pitch = a.p; p.gh = standHeight(p.d); this.sky.rot.fromArray(a.r).normalize() }
+  spotNow() { const p = this.player, r = (v) => v.toArray().map(n => +n.toFixed(5)); return { d: r(p.d), f: r(p.f), p: +p.pitch.toFixed(3), r: r(this.sky.rot) } }
+  /** a new version of the page was published while playing: carry on without the title */
+  resume() { this.ui.begin(); this.sky.shadows(false); this.mode = 'play'; this.tools.root.visible = true; this.sky.prebake(); addEventListener('pointerdown', () => this.sound.start(), { once: true }); this.ui.toast('Graphics updated', 1800) }
   begin() { this.sound.start(); this.sound.fanfare(3); this.ui.begin(); this.capture(); this.mode = 'fly'; this.flyT = 0; this.flyFrom = { p: this.cam.position.clone(), q: this.cam.quaternion.clone() }; this.sky.prebake() }
   resize() { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, this.quality.pr) * this.scale; this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.r.setPixelRatio(pr); this.r.setSize(w, h, false); this.post.setSize(w, h, pr); this.motes.mat.uniforms.uH.value = h * pr }
 
@@ -68,7 +72,7 @@ export class Game {
   setPhase(p) { if (p === this.sky.phase) return; this.sky.set(p); this.state.phase = p; this.sound.music(p); this.sound.bell({ morning: 1046, golden: 880, night: 659 }[p], .07); this.ui.toast(PHASES[p].label, 1500) }
   applySettings() { const s = this.state.set; this.sound.setVol('music', s.music); this.sound.setVol('sfx', s.sfx) }
   applyQuality() { this.quality = Q[this.state.set.q]; this.scale = 1; this.scene.remove(this.grass); this.grass.traverse(o => { o.geometry?.dispose(); o.material?.dispose() }); this.grass = buildGrass(this.quality.grass); this.scene.add(this.grass); this.sky.shadows(false, this.quality.shadow); for (const s of this.flock.list) if (s.rig) { this.scene.remove(s.rig.root); s.rig.dispose(); s.rig = null } this.resize() }
-  store() { const s = this.state; if (this.wiped) return; s.flock = this.flock.friends.map(f => ({ id: f.id, name: f.name, dye: f.dye, wool: +f.wool.toFixed(2), age: f.age, follow: f.follow, hearts: f.hearts, d: f.d.toArray().map(v => +v.toFixed(5)) })); save(s) }
+  store() { const s = this.state; if (this.wiped) return; if (this.mode === 'play') s.at = this.spotNow(); s.flock = this.flock.friends.map(f => ({ id: f.id, name: f.name, dye: f.dye, wool: +f.wool.toFixed(2), age: f.age, follow: f.follow, hearts: f.hearts, d: f.d.toArray().map(v => +v.toFixed(5)) })); save(s) }
   reset() { this.wiped = true; wipe(); location.reload() }
 
   // ---- economy
