@@ -6,8 +6,8 @@ import { R, terrainTex, FACE_GLSL, faceDir, GRASS_COLOR } from './terrain.js'
 
 const TILES = 14, MAXT = 90
 const LODS = [ // blades per tile, vertical segments, distance range
-  { n: 15000, seg: 3, near: 0, far: 9 },
-  { n: 5600, seg: 2, near: 9, far: 20 },
+  { n: 13500, seg: 4, near: 0, far: 9 },
+  { n: 5200, seg: 2, near: 9, far: 20 },
   { n: 1700, seg: 1, near: 20, far: 40 },
 ]
 export const HEIGHT = 0.17
@@ -46,42 +46,44 @@ export function buildGrass(quality = 1) {
         keep*=smoothstep(.0,.12,M.g+edge)*smoothstep(.28,.55,M.b);
         float clump=vnoise(D*34.);
         float H=${HEIGHT}*(.62+.55*h.z)*(.72+.62*clump)*mix(.26,1.,gz)*keep*(1.+.35*smoothstep(12.,34.,dist));
-        float W=.0078*(.75+.5*h.w)*inversesqrt(max(dn,.05))*keep;
-        vec3 side=normalize(cross(D,normalize(h.xyz-.5+vec3(.001,0.,.002)))); vec3 fwd=cross(side,D);
+        float W=.0098*(.75+.5*h.w)*inversesqrt(max(dn,.05))*keep;
+        // blades lie in combed drifts that curl slowly across the hills
+        vec3 e1=normalize(cross(D,vec3(.21,.13,.97))), e2=cross(D,e1); float an=vnoise(D*11.)*9.5+vnoise(D*31.+5.)*2.6+(h.x-.5)*2.5; vec3 fwd=e1*cos(an)+e2*sin(an); vec3 side=cross(fwd,D);
         float y=position.y;
         // wind: slow travelling gusts plus a little flutter
         float gust=vnoise(D*9.+vec3(uTime*.35,0.,uTime*.22)); float fl=sin(uTime*2.6+h.x*6.28+dot(D,vec3(90.,70.,110.)))*.5;
         float lean=(.35+.55*h.y)+ (gust*1.1+fl*.18)*uWind*.75;
         vec3 wdir=normalize(cross(D,vec3(.3,.2,.9)));
-        vec3 bend=(fwd*(.35+.4*h.y)+wdir*(gust*.9+fl*.22)*uWind)*y*y*H;
+        vec3 bend=(fwd*(.62+.55*h.y)+wdir*(gust*.9+fl*.22)*uWind)*y*y*H;
         vec3 away=root-uPlayer; float pr=length(away); bend+=(away/max(pr,.01))*smoothstep(.6,.05,pr)*H*y*.7;
-        gP=root+side*position.x*W*(1.-y*.55)+bend+D*(H*y*(1.-.18*lean*y));
-        gN=normalize(D+side*position.x*.22+fwd*.12);
+        gP=root+side*position.x*W*(1.-y*y*.8)+bend+D*(H*y*(1.-.18*lean*y));
+        gN=normalize(D+side*position.x*.16-fwd*.30*y+fwd*.10);
         objectNormal=gN; vY=y;
         vec3 gt=grassTone(D,gz);
-        vCol=mix(gt*.40,gt*1.25+vec3(.075,.080,.026),pow(y,1.1))*(.86+.3*h.w)*(.86+gust*.32*uWind);
+        float far=smoothstep(6.,26.,dist); vCol=mix(gt*mix(.34,.70,far),gt*1.22+vec3(.070,.078,.022),pow(y,1.25))*(.90+.2*h.w)*(.86+gust*.30*uWind);
       }`,
       begin: 'transformed=gP;',
-      fpars: 'varying vec3 vCol; varying float vY; uniform vec3 uSunCol;',
+      fpars: 'varying vec3 vCol; varying float vY; uniform vec3 uSunCol,uSunDir;',
       color: 'diffuseColor.rgb=vCol;', fnormal: 'normal=normalize(vNormal);',
       // light glowing through the tips
-      end: 'outgoingLight+=vCol*uSunCol*vY*vY*.055;',
+      end: '{ vec3 sv=normalize((viewMatrix*vec4(uSunDir,0.)).xyz), vv=normalize(vViewPosition); float back=pow(max(dot(vv,-sv),0.),4.); float sh=pow(max(dot(reflect(-sv,normal),vv),0.),14.); outgoingLight+=uSunCol*vY*vY*(vCol*(.05+back*.45)+vec3(.10,.12,.05)*sh*.35); }',
     })
-    const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.receiveShadow = true; m.renderOrder = 1; group.add(m)
+    const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.receiveShadow = true; m.renderOrder = .1 + li * .02; group.add(m)
     return { m, g, n, uTiles, L }
   })
   const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere(new V3(), 4.1), up = new V3()
   group.userData.update = (cam) => {
     fr.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))
-    up.copy(cam.position).normalize(); const count = [0, 0, 0]
-    const horizon = Math.acos(Math.min(1, R / cam.position.length())) + 0.42 // hills can peek over
+    up.copy(cam.position).normalize(); const count = [0, 0, 0], pickd = []
+    const horizon = Math.acos(Math.min(1, R / cam.position.length())) + 0.34 // hills can peek over
     for (const t of tiles) {
-      const d = t.c.distanceTo(cam.position); if (d > 42) continue
+      const d = t.c.distanceTo(cam.position); if (d > 36) continue
       if (Math.acos(Math.min(1, t.c.dot(up) / (R + 0.8))) > horizon) continue
       sph.center.copy(t.c); if (!fr.intersectsSphere(sph)) continue
-      const li = d < 9 ? 0 : d < 20 ? 1 : 2, k = count[li]
-      if (k < MAXT) { lods[li].uTiles.value[k].set(t.f, t.i, t.j); count[li]++ }
+      t.dist = d; pickd.push(t)
     }
+    pickd.sort((a, b) => a.dist - b.dist) // near tiles first hide what is behind them
+    for (const t of pickd) { const li = t.dist < 9 ? 0 : t.dist < 20 ? 1 : 2, k = count[li]; if (k < MAXT) { lods[li].uTiles.value[k].set(t.f, t.i, t.j); count[li]++ } }
     lods.forEach((l, i) => { l.g.instanceCount = count[i] * l.n; l.m.visible = count[i] > 0 })
   }
   return group

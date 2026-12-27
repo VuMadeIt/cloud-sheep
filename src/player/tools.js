@@ -5,10 +5,10 @@ import { Kit } from '../world/kit.js'
 
 const GLOVE = '#dcc08e', SLEEVE = '#d9632c', RED = '#d3261f', CREAM = '#efe0c0', STEEL = '#8e98ab'
 function hand(k, p, rot, s = 1, open = false) { // chunky garden glove
-  k.push(p, rot, s); k.ball(.06, GLOVE, [0, 0, 0], [1.02, .72, 1.12], 'matte', 16)
-  for (let i = 0; i < 4; i++) { const x = -.042 + i * .028; if (open) k.tube([[x, .01, -.04], [x * 1.1, .02, -.085], [x * 1.15, .045, -.115]], .0165, GLOVE, 'matte', 8, 8); else k.tube([[x, .028, -.030], [x, .034, -.068], [x, -.002, -.086], [x, -.030, -.064]], .0175, GLOVE, 'matte', 10, 8) }
-  k.tube(open ? [[-.05, 0, .0], [-.085, .02, -.03], [-.095, .045, -.055]] : [[-.048, .0, .01], [-.066, .022, -.03], [-.045, .032, -.065]], .019, GLOVE, 'matte', 8, 8)
-  k.torus(.052, .016, '#c4a56f', [0, 0, .062], [0, 0, 0], 'matte'); k.cyl(.052, .085, .34, SLEEVE, [0, -.012, .235], [Math.PI / 2 - .08, 0, 0], 'matte', 18); k.pop()
+  k.push(p, rot, s); k.ball(.06, GLOVE, [0, 0, 0], [1.02, .72, 1.12], 'matte', 28)
+  for (let i = 0; i < 4; i++) { const x = -.042 + i * .028; if (open) k.tube([[x, .01, -.04], [x * 1.1, .02, -.085], [x * 1.15, .045, -.115]], .0165, GLOVE, 'matte', 14, 14); else k.tube([[x, .028, -.030], [x, .034, -.068], [x, -.002, -.086], [x, -.030, -.064]], .0175, GLOVE, 'matte', 16, 14) }
+  k.tube(open ? [[-.05, 0, .0], [-.085, .02, -.03], [-.095, .045, -.055]] : [[-.048, .0, .01], [-.066, .022, -.03], [-.045, .032, -.065]], .019, GLOVE, 'matte', 14, 14)
+  k.torus(.052, .016, '#c4a56f', [0, 0, .062], [0, 0, 0], 'matte'); k.cyl(.052, .085, .34, SLEEVE, [0, -.012, .235], [Math.PI / 2 - .08, 0, 0], 'satin', 30); k.pop()
 }
 // squeeze depth so hands never poke through a sheep that wanders into your face
 const tops = new Map()

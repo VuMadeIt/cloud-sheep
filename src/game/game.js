@@ -20,7 +20,7 @@ import { Sound } from '../audio/audio.js'
 import { Kit } from '../world/kit.js'
 import { UP, FOOD, DYES, EGG_COST, bagCount, bagWorth, bagSize, load, save, wipe, seen } from './state.js'
 
-const Q = { low: { pr: .8, grass: .35, flora: .6, fuzz: false, sky: 512, shadow: 1024 }, mid: { pr: 1.1, grass: .65, flora: 1, fuzz: true, sky: 768, shadow: 2048 }, high: { pr: 1.5, grass: 1, flora: 1, fuzz: true, sky: 1024, shadow: 2048 } }
+const Q = { low: { pr: 1, grass: .35, flora: .6, fuzz: false, sky: 512, shadow: 1024 }, mid: { pr: 1.3, grass: .7, flora: 1, fuzz: true, sky: 1024, shadow: 2048 }, high: { pr: 1.65, grass: 1, flora: 1, fuzz: true, sky: 1536, shadow: 2048 } }
 const PH = ['morning', 'golden', 'night'], HOME = REGIONS[0].d, _a = new V3(), _b = new V3(), _c = new THREE.Color()
 const nextFrame = () => new Promise(r => { let done = false; const f = () => { if (!done) { done = true; r() } }; requestAnimationFrame(f); setTimeout(f, 60) })
 
@@ -40,7 +40,7 @@ export class Game {
     this.motes = new Motes(); this.puffs = new Puffs(); this.planet = neighbourPlanet(this.sky); S.add(this.motes.mesh, this.puffs.mesh, this.planet); this.critters = new Critters(S, this.motes)
     this.player = new Player(this.cam, this.sky); this.player.boots = this.state.up.boots; if (this.state.at) this.place(this.state.at); this.tools = new Tools(this.cam); this.tools.root.visible = false; this.flock = new Flock(this)
     for (const f of this.state.flock) this.flock.add(f.id, new V3(...f.d), { ...f, d: new V3(...f.d), friend: true, home: HOME.clone(), rig: null }); this.flock.populate(); this.makeBale(); this.makeEgg()
-    this.pics = new Portraits(this.r, this.sky.envFor('morning')); this.post = makePost(this.r, S, this.cam); this.resize(); addEventListener('resize', () => this.resize()); this.input(); this.applySettings(); ui.loading(.9); await nextFrame()
+    this.pics = new Portraits(this.r, this.sky.envFor('morning')); this.post = makePost(this.r, S, this.cam, { ao: this.state.set.q !== 'low' }); this.resize(); addEventListener('resize', () => this.resize()); this.input(); this.applySettings(); ui.loading(.9); await nextFrame()
     this.step(0.016); if (!this.test) { this.render(); this.warm = ['bramble', ...SPECIES.map(s => s.id)] } ui.loading(1); this.last = performance.now(); if (!this.test) this.r.setAnimationLoop(() => this.loop()); ui.ready(() => this.begin()); window.ready = true; if (this.hot?.play) this.resume()
   }
   place(a) { const p = this.player; p.d.fromArray(a.d).normalize(); p.f.fromArray(a.f); p.fixF(); p.pitch = a.p; p.gh = standHeight(p.d); this.sky.rot.fromArray(a.r).normalize() }
@@ -71,7 +71,7 @@ export class Game {
   nextFood() { const l = Object.keys(FOOD), i = l.indexOf(this.food); for (let j = 1; j <= 3; j++) { const f = l[(i + j) % 3]; if (this.state.food[f] > 0 || j === 3) { this.food = f; break } } this.sound.ui() }
   setPhase(p) { if (p === this.sky.phase) return; this.sky.set(p); this.state.phase = p; this.sound.music(p); this.sound.bell({ morning: 1046, golden: 880, night: 659 }[p], .07); this.ui.toast(PHASES[p].label, 1500) }
   applySettings() { const s = this.state.set; this.sound.setVol('music', s.music); this.sound.setVol('sfx', s.sfx) }
-  applyQuality() { this.quality = Q[this.state.set.q]; this.scale = 1; this.scene.remove(this.grass); this.grass.traverse(o => { o.geometry?.dispose(); o.material?.dispose() }); this.grass = buildGrass(this.quality.grass); this.scene.add(this.grass); this.sky.shadows(false, this.quality.shadow); for (const s of this.flock.list) if (s.rig) { this.scene.remove(s.rig.root); s.rig.dispose(); s.rig = null } this.resize() }
+  applyQuality() { this.quality = Q[this.state.set.q]; this.post.ao = this.state.set.q !== 'low'; this.scale = 1; this.scene.remove(this.grass); this.grass.traverse(o => { o.geometry?.dispose(); o.material?.dispose() }); this.grass = buildGrass(this.quality.grass); this.scene.add(this.grass); this.sky.shadows(false, this.quality.shadow); for (const s of this.flock.list) if (s.rig) { this.scene.remove(s.rig.root); s.rig.dispose(); s.rig = null } this.resize() }
   store() { const s = this.state; if (this.wiped) return; if (this.mode === 'play') s.at = this.spotNow(); s.flock = this.flock.friends.map(f => ({ id: f.id, name: f.name, dye: f.dye, wool: +f.wool.toFixed(2), age: f.age, follow: f.follow, hearts: f.hearts, d: f.d.toArray().map(v => +v.toFixed(5)) })); save(s) }
   reset() { this.wiped = true; wipe(); location.reload() }
 
@@ -140,7 +140,7 @@ export class Game {
   loop() {
     const n = performance.now(), dt = Math.min(.05, (n - this.last) / 1000), raw = (n - this.last) / 1000; this.last = n; this.step(dt); this.render(); if (this.warm?.length && this.mode === 'title') this.pics.get(this.warm.shift())
     // keep it smooth: trade a little sharpness when frames run long
-    if (raw < .5 && this.mode === 'play') { this.fpsT += raw; this.fpsN++; if (this.fpsT > 2.5) { const f = this.fpsN / this.fpsT; this.fpsT = this.fpsN = 0; const s = f < 42 ? Math.max(.55, this.scale * .86) : f > 57 && this.scale < 1 ? Math.min(1, this.scale * 1.07) : this.scale; if (Math.abs(s - this.scale) > .02 && !(s > this.scale && this.floor > this.t)) { if (s < this.scale) this.floor = this.t + 45; this.scale = s; this.resize() } } }
+    if (raw < .5 && this.mode === 'play') { this.fpsT += raw; this.fpsN++; if (this.fpsT > 2.5) { const f = this.fpsN / this.fpsT; this.fpsT = this.fpsN = 0; const s = f < 38 ? Math.max(.78, this.scale * .92) : f > 57 && this.scale < 1 ? Math.min(1, this.scale * 1.07) : this.scale; if (Math.abs(s - this.scale) > .02 && !(s > this.scale && this.floor > this.t)) { if (s < this.scale) this.floor = this.t + 45; this.scale = s; this.resize() } } }
   }
   step(dt) {
     this.t += dt; const t = U.uTime.value = this.t, p = this.player, ui = this.ui, play = this.mode === 'play' && !ui.isOpen
@@ -179,5 +179,5 @@ export class Game {
     else if (s && this.tools.cur === 'feed') ui.hint('Click', `Feed ${FOOD[this.food].name}`); else if (s?.friend) ui.hint('E', s.follow ? 'Stay here' : 'Follow me'); else if (s && s.wool < .1) ui.hint('', 'Freshly shorn. Give it a minute.')
     else if (!this.locked && !this.test && !this.drag) ui.hint('Click', this.noLock ? 'Hold and drag to look around' : 'Click to look around'); else ui.hint('', this.t < 40 && b.step < 2 ? 'WASD to walk, mouse to look.  Shift hurry  Space jump  Q swap tool' : '')
   }
-  render() { this.r.info.reset(); if (this.mode !== 'title') this.grass.userData.update(this.cam); this.grass.visible = this.mode !== 'title'; this.post.composer.render() }
+  render() { this.r.info.reset(); this.odd = !this.odd; this.r.shadowMap.autoUpdate = false; if (this.odd || this.mode !== 'play' || this.test) this.r.shadowMap.needsUpdate = true; if (this.mode !== 'title') this.grass.userData.update(this.cam); this.grass.visible = this.mode !== 'title'; this.post.render() }
 }

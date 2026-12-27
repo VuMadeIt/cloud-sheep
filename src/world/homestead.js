@@ -1,6 +1,6 @@
 // Home base and landmarks: barn, wool press, Bramble's stall, workbench, cuddle pen, nest, campfire, windmill
 import * as THREE from 'three'
-import { V3, U, rng, patch, GLSL_NOISE, damp } from '../core/util.js'
+import { V3, U, rng, patch, GLSL_NOISE, NOISE_U, damp } from '../core/util.js'
 import { R, REGIONS, WINDMILL, offset, plant, yawTo, addSolid, terrain, arc, heightAt } from './terrain.js'
 import { Kit, MATS, at } from './kit.js'
 import { crown, LEAF } from './flora.js'
@@ -23,7 +23,8 @@ function barn() {
     const y1 = top(x); k.box(pw * .95, y1 - .2, .1, RED, [x, .2 + (y1 - .2) / 2, z], [0, 0, 0], 'matte', .025, .16) }
   for (const s of [-1, 1]) for (let i = 0; i < 13; i++) k.box(.1, h - .15, D / 13 * .95, RED, [s * W / 2, .2 + (h - .15) / 2, -D / 2 + (i + .5) * D / 13], [0, 0, 0], 'matte', .025, .16)
   // dark insides, straw floor, a peek of hay
-  k.box(W - .2, h + .2, D - .3, '#1b1212', [0, 1.35, -.18], [0, 0, 0], 'matte', .02)
+  k.box(W - .2, h + 1.0, .1, '#3b2418', [0, 1.7, -1.1], [0, 0, 0], 'matte', .02); k.box(W - .2, .08, D - .2, '#241610', [0, h + .25, 0], [0, 0, 0], 'matte', .02); for (const s of [-1, 1]) k.box(.08, h, D - .2, '#4a2c1c', [s * (W / 2 - .12), .3 + h / 2, 0], [0, 0, 0], 'matte', .02); k.box(W - .3, .06, D - .2, '#a88440', [0, .30, 0], [0, 0, 0], 'matte', .02)
+  for (const [x, y, z, a] of [[-.95, .58, -.55, .1], [-.2, .58, -.6, -.06], [.62, .58, -.5, .12], [-.55, 1.06, -.6, .04], [.3, 1.06, -.58, -.1], [1.35, .58, -.2, 1.5]]) { k.push([x, y, z], [0, a, 0]); k.box(.78, .48, .5, '#d9ae4a', [0, 0, 0], [0, 0, 0], 'matte', .07, .12); for (const q of [-.2, .2]) k.box(.035, .5, .52, '#8a5a2c', [q, 0, 0], [0, 0, 0], 'matte', .01); k.pop() }
   for (const s of [-1, 1]) { k.box(.2, h + .1, .2, CREAM, [s * W / 2, .25 + h / 2, D / 2 + .02], [0, 0, 0], 'matte', .03); k.box(.2, h + .1, .2, CREAM, [s * W / 2, .25 + h / 2, -D / 2 - .02], [0, 0, 0], 'matte', .03) }
   for (const s of [-1, 1]) k.box(.17, 2.25, .2, CREAM, [s * .86, 1.32, D / 2 + .05], [0, 0, 0], 'matte', .03); k.box(2.0, .2, .22, CREAM, [0, 2.45, D / 2 + .06], [0, 0, 0], 'matte', .04)
   // doors, swung open, with the classic Z brace
@@ -127,7 +128,7 @@ function campfire() {
   for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283; k.cyl(.055, .065, .62, '#5f3a22', [Math.cos(a) * .15, .2, Math.sin(a) * .15], [Math.sin(a) * .85, 0, -Math.cos(a) * -.85], 'matte', 10) }
   for (const [a, l] of [[.6, 1.3], [2.5, 1.2], [4.4, 1.1]]) { const x = Math.cos(a) * 1.55, z = Math.sin(a) * 1.55; k.push([x, .2, z], [0, -a, 0]); k.cyl(.2, .2, l, '#8a5733', [0, 0, 0], [Math.PI / 2, 0, 0], 'matte', 16); for (const s of [-1, 1]) k.cyl(.165, .165, .02, '#e0b479', [0, 0, s * (l / 2 + .003)], [Math.PI / 2, 0, 0], 'matte', 16); k.pop() }
   g.add(k.build())
-  const fm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uTime: U.uTime, uNight: U.uNight }, vertexShader: 'varying vec2 v; uniform float uTime; void main(){ v=uv; vec3 p=position; float s=uv.y*uv.y; p.x+=sin(uTime*5.+uv.y*5.+position.z*9.)*.06*s; p.z+=cos(uTime*4.3+uv.y*4.)*.05*s; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }',
+  const fm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { ...NOISE_U, uTime: U.uTime, uNight: U.uNight }, vertexShader: 'varying vec2 v; uniform float uTime; void main(){ v=uv; vec3 p=position; float s=uv.y*uv.y; p.x+=sin(uTime*5.+uv.y*5.+position.z*9.)*.06*s; p.z+=cos(uTime*4.3+uv.y*4.)*.05*s; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }',
     fragmentShader: `varying vec2 v; uniform float uTime,uNight; ${GLSL_NOISE} void main(){ float n=vnoise(vec3(v.x*5.,v.y*3.-uTime*2.6,uTime*.8))*.65+vnoise(vec3(v.x*11.,v.y*7.-uTime*4.,2.))*.35; float w=1.-abs(v.x-.5)*2.; float a=smoothstep(.0,.5,w-(v.y*.95)+n*.62-.15)*(1.-smoothstep(.65,1.,v.y)); vec3 c=mix(vec3(1.,.22,.02),vec3(1.,.78,.25),smoothstep(.25,.95,a+n*.3-v.y*.35)); gl_FragColor=vec4(c*a*(1.5+uNight*.8),a); }` })
   for (let i = 0; i < 3; i++) { const p = new THREE.PlaneGeometry(.75, 1.0, 6, 10); p.translate(0, .58, 0); const m = new THREE.Mesh(p, fm); m.rotation.y = i * Math.PI / 3; m.renderOrder = 5; g.add(m) }
   const l = new THREE.PointLight('#ff9a3d', 6, 13, 1.8); l.position.y = .9; g.add(l); g.userData = { light: l }; return g
@@ -136,7 +137,11 @@ function campfire() {
 function sunflowers(seed = 1, n = 5) {
   const k = new Kit(), r = rng(seed)
   for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * .42 + (r() - .5) * .1, z = (r() - .5) * .3, h = 1.5 + r() * .75, lean = .12 + r() * .15; k.tube([[x, 0, z], [x + .03, h * .5, z], [x, h, z + lean]], .032, '#4a9a2c', 'matte', 12, 7)
-    for (let j = 0; j < 6; j++) { const y = .3 + j * h * .13, a = j * 2.4 + r(), lf = new THREE.SphereGeometry(.17, 10, 6); lf.scale(.62, .10, 1.15); lf.translate(0, 0, .19); k.add(lf, j % 2 ? '#3fae2a' : '#57c13a', [x, y, z + lean * (y / h) ** 2], [.35, a, 0], 1, 'matte') }
+    for (let j = 0; j < 6; j++) { const y = .22 + j * h * .135, a = j * 2.4 + r(), q = (.30 - j * .022) * (.9 + r() * .25), droop = .25 + r() * .3, nU = 8, nV = 6, P = [], I = [] // broad heart-shaped leaves with a folded midrib
+      for (let u = 0; u <= nU; u++) for (let v = 0; v <= nV; v++) { const t = u / nU, w = Math.sin(Math.PI * Math.min(1, t * .92 + .08)) ** .75 * (1 - t * .35) * .62, x = (v / nV * 2 - 1); P.push(x * w * q, Math.abs(x) * w * q * .38 - t * t * q * droop * 1.6 + .10 * q * Math.sin(t * 9) * Math.abs(x), t * q * 1.55) }
+      for (let u = 0; u < nU; u++) for (let v = 0; v < nV; v++) { const c = u * (nV + 1) + v; I.push(c, c + nV + 1, c + 1, c + 1, c + nV + 1, c + nV + 2, c, c + 1, c + nV + 1, c + 1, c + nV + 2, c + nV + 1) }
+      const lf = new THREE.BufferGeometry(); lf.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); const top = I.filter((_, i) => i % 12 < 6), bot = I.filter((_, i) => i % 12 >= 6); lf.setIndex(top); lf.computeVertexNormals(); const lb = lf.clone(); lb.setIndex(bot); lb.computeVertexNormals()
+      const col = ['#3a9c26', '#4fb535', '#46a82c'][j % 3], at = [x, y, z + lean * (y / h) ** 2]; k.add(lf, col, at, [.05, a, 0], 1, 'satin'); k.add(lb, '#6fc04a', at, [.05, a, 0], 1, 'satin') }
     k.push([x, h + .02, z + lean + .03], [-.12 + r() * .25, (r() - .5) * .5, 0]); k.cyl(.125, .125, .07, '#5a3216', [0, 0, 0], [Math.PI / 2, 0, 0], 'matte', 20); k.ball(.105, '#7b471c', [0, 0, .03], [1, 1, .35], 'matte', 16)
     for (let q = 0; q < 2; q++) for (let j = 0; j < 16; j++) { const a = (j + q * .5) / 16 * 6.283, p = new THREE.SphereGeometry(.09, 6, 4); p.scale(.36, 1.05, .12); p.translate(0, .19 - q * .02, 0); k.add(p, q ? '#ffb400' : '#ffd21f', [0, 0, q * .018 - .01], [.18 + q * .15, 0, a], 1, 'satin') } k.pop() }
   return k.build()

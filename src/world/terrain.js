@@ -287,28 +287,34 @@ export function buildTerrainMesh(N = 176) {
     key: 'terrain', uniforms: { uMap: terrainTex.map, uGraze: terrainTex.graze, ...U },
     pars: 'varying vec3 vDir; varying vec3 vUpV;', begin: 'vDir=normalize(position); vUpV=normalize(normalMatrix*vDir);',
     fpars: `varying vec3 vDir; varying vec3 vUpV; uniform samplerCube uMap,uGraze; uniform float uTime; ${GLSL_NOISE} ${GRASS_COLOR}
-      vec3 gBump; float gDirt;
-      vec2 cell(vec3 p){ vec3 i=floor(p); float m=9.,id=0.; for(int x=-1;x<2;x++)for(int y=-1;y<2;y++)for(int z=-1;z<2;z++){ vec3 g=i+vec3(x,y,z); vec3 o=g+vec3(h31(g),h31(g+17.),h31(g+41.)); float l=length(p-o); if(l<m){m=l;id=h31(g+77.);} } return vec2(m,id); }`,
+      float gH;
+      vec2 cell(vec3 p){ vec3 i=floor(p-.5); float m=9.,id=0.; for(int k=0;k<8;k++){ vec3 g=i+vec3(k&1,(k>>1)&1,(k>>2)&1); vec4 r=texelFetch(uVN,ivec3(g)&63,0); float l=length(p-g-.25-r.xyz*.5); if(l<m){m=l;id=r.w;} } return vec2(m,id); }`,
     color: /* glsl */`
       vec3 D=normalize(vDir); vec4 M=textureLod(uMap,D,0.); float gz=textureLod(uGraze,D,0.).r;
-      float edge=(vnoise(D*210.)-.5)*.22+(vnoise(D*520.)-.5)*.1;
-      float dirt=1.-smoothstep(-.05,.07,M.g+edge); float bank=1.-smoothstep(.12,.42,M.b+edge*1.3);
-      vec3 g=grassTone(D,gz)*mix(.95,.70,gz);
-      // packed earth: warm brown, damp blotches, crumbs and pale pebbles
-      vec3 e=vec3(0.), mud=vec3(0.); if(dirt+bank>.004){ float n1=fbm(D*26.), n2=fbm(D*95.), n3=vnoise(D*420.);
-      e=mix(vec3(.175,.070,.026),vec3(.40,.205,.082),smoothstep(.28,.66,n1*.65+n2*.4));
-      e*=.80+.4*n3; e=mix(e,vec3(.15,.065,.030),smoothstep(.58,.70,fbm(D*48.+9.))*.55);
-      vec2 c1=cell(D*210.), c2=cell(D*430.);
-      float p1=step(.93,c1.y)*smoothstep(.34,.24,c1.x), p2=step(.84,c2.y)*smoothstep(.33,.22,c2.x);
-      e=mix(e,vec3(.62,.55,.47)*(.7+.5*h11(c1.y*91.)),max(p1,p2*.85)*step(M.g,-.02));
-      mud=mix(vec3(.17,.11,.06),vec3(.36,.29,.19),n2)*(.8+.4*n3);
-      mud=mix(mud,vec3(.10,.17,.15),smoothstep(-.1,-1.1,M.b)); }
+      float px=length(fwidth(D)); float f1=1.-smoothstep(.15,.6,px*1500.), f2=1.-smoothstep(.15,.6,px*4600.); // drop grain before it can shimmer
+      float edge=(vnoise(D*210.)-.5)*.22+(vnoise(D*620.)-.5)*.10+(vnoise(D*1500.)-.5)*.05*f1;
+      float dirt=1.-smoothstep(-.03,.04,M.g+edge); float bank=1.-smoothstep(.16,.36,M.b+edge*1.3);
+      vec3 g=grassTone(D,gz)*mix(.95,.52,gz)*(.72+.56*mix(.5,vnoise(D*1500.),f1));
+      float ht=0.; vec3 e=vec3(0.), mud=vec3(0.);
+      if(dirt+bank>.004){
+        float n1=fbm(D*26.), n2=fbm(D*110.), n3=vnoise(D*640.), n4=mix(.5,vnoise(D*1500.),f1), n5=mix(.5,vnoise(D*4600.),f2);
+        // packed earth: warm clay, damp blotches, crumbs, then pebbles of three sizes with lit tops
+        e=mix(vec3(.155,.060,.022),vec3(.42,.215,.088),smoothstep(.27,.68,n1*.55+n2*.5));
+        e=mix(e,vec3(.115,.045,.018),smoothstep(.55,.68,fbm(D*52.+9.))*.6); e*=.62+.26*n3+.30*n4+.26*n5;
+        e=mix(e,vec3(.55,.33,.16),smoothstep(.70,.88,n4*.6+n5*.4)*.55);
+        ht=n2*.5+n3*.30+n4*.22+n5*.10;
+        vec2 c1=cell(D*200.), c2=cell(D*470.); vec2 c3=f1>.02?cell(D*1250.):vec2(9.,0.); float in1=step(M.g,-.02);
+        float r1=.20+.16*fract(c1.y*37.), r2=.18+.17*fract(c2.y*53.), r3=.2+.15*fract(c3.y*71.);
+        float p1=step(.92,c1.y)*smoothstep(r1,r1-.05,c1.x)*in1, p2=step(.86,c2.y)*smoothstep(r2,r2-.08,c2.x)*in1, p3=step(.80,c3.y)*smoothstep(r3,r3-.12,c3.x)*in1*f1;
+        vec3 pc=mix(vec3(.40,.34,.28),vec3(.74,.70,.63),fract(c1.y*91.+c2.y*47.+c3.y*13.))*(.80+.3*n5);
+        e*=1.-.35*(step(.92,c1.y)*smoothstep(r1+.12,r1,c1.x)+step(.86,c2.y)*smoothstep(r2+.14,r2,c2.x))*in1;
+        e=mix(e,pc,max(p1,max(p2,p3*.9))); ht+=p1*(1.-c1.x*c1.x/(r1*r1))*.9+p2*(1.-c2.x*c2.x/(r2*r2))*.45+p3*.12;
+        mud=mix(vec3(.15,.095,.05),vec3(.38,.30,.19),n2)*(.70+.35*n3+.25*n4); mud=mix(mud,vec3(.08,.15,.13),smoothstep(-.1,-1.1,M.b)); }
       vec3 col=mix(g,e,dirt); col=mix(col,mud,bank);
-      // soft contact shade where the grass lip meets the path
-      col*=1.-.28*smoothstep(.0,-.16,M.g+edge)*smoothstep(-.45,-.16,M.g+edge);
-      diffuseColor.rgb=col; gDirt=max(dirt,bank);
-      gBump=vec3(vnoise(D*300.),vnoise(D*300.+31.),vnoise(D*300.+67.))-.5;`,
-    fnormal: 'normal=normalize(normal+gBump*(.12+.38*gDirt));',
+      col*=1.-.38*smoothstep(.02,-.10,M.g+edge)*smoothstep(-.42,-.10,M.g+edge); // shade under the grass lip
+      diffuseColor.rgb=col; gH=ht*max(dirt,bank)+(1.-max(dirt,bank))*.12*vnoise(D*640.);`,
+    // bump from the height we just built
+    fnormal: `{ vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition); float hx=dFdx(gH),hy=dFdy(gH); vec3 r1=cross(py,normal),r2=cross(normal,px); float dt=dot(px,r1); vec3 gr=sign(dt)*(hx*r1+hy*r2); normal=normalize(abs(dt)*normal-gr*.028); }`,
   })
   const pos = new V3(), M = N + 1
   // heights with a one-cell apron would be tidier, but analytic normals keep face seams invisible
@@ -324,7 +330,7 @@ export function buildTerrainMesh(N = 176) {
     // make sure triangles face outward
     const a = new V3().fromArray(P, idx[0] * 3), b = new V3().fromArray(P, idx[1] * 3), c = new V3().fromArray(P, idx[2] * 3)
     if (b.sub(a).cross(c.sub(a)).dot(a) < 0) { const x = g.index.array; for (let q = 0; q < x.length; q += 3) { const t = x[q]; x[q] = x[q + 1]; x[q + 1] = t } }
-    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.castShadow = false; group.add(m)
+    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.castShadow = false; m.renderOrder = .3; group.add(m)
   }
   return group
 }

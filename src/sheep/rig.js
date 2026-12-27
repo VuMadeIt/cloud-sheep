@@ -13,9 +13,9 @@ function woolGeo(detail) {
   g.setAttribute('puff', new THREE.BufferAttribute(puff, 1)); g.computeVertexNormals(); return g
 }
 let G0, G1
-const SHELLS = 7
+const SHELLS = 11
 function geos() {
-  if (G0) return; G0 = woolGeo(17); const s = woolGeo(11); G1 = new THREE.InstancedBufferGeometry(); for (const k in s.attributes) G1.setAttribute(k, s.attributes[k]); G1.setIndex(s.index)
+  if (G0) return; G0 = woolGeo(20); const s = woolGeo(12); G1 = new THREE.InstancedBufferGeometry(); for (const k in s.attributes) G1.setAttribute(k, s.attributes[k]); G1.setIndex(s.index)
   G1.setAttribute('shell', new THREE.InstancedBufferAttribute(new Float32Array(SHELLS).map((_, i) => (i + 1) / SHELLS), 1)); G1.instanceCount = SHELLS
 }
 const PATTERN = /* glsl */`
@@ -34,13 +34,13 @@ const PATTERN = /* glsl */`
     c=mix(c,uDye,uDyeAmt*.88); return c; }`
 function woolMat(sp, shell) {
   const c = sp.c.map(x => new THREE.Color(x)), u = { uC1: { value: c[0] }, uC2: { value: c[1] }, uPat: { value: sp.pat || 0 }, uGlow: { value: sp.glow || 0 }, uDye: { value: new THREE.Color() }, uDyeAmt: { value: 0 }, uFuzz: { value: .1 }, uJig: { value: 0 }, uTime: U.uTime, uNight: U.uNight, uSunCol: U.uSunCol }
-  const m = patch(new THREE.MeshStandardMaterial({ roughness: 1, envMapIntensity: .8 }), {
+  const m = patch(new THREE.MeshStandardMaterial({ roughness: 1, envMapIntensity: .8, alphaToCoverage: shell }), {
     key: shell ? 'fuzz' : 'wool', uniforms: u,
     pars: `attribute float puff; ${shell ? 'attribute float shell; varying float vS;' : ''} uniform float uFuzz,uJig,uTime; varying float vP; varying vec3 vO;`,
     begin: `vP=puff; vO=position; transformed*=1.+uJig*.035*sin(uTime*16.+position.x*4.+position.y*7.); ${shell ? 'vS=shell; transformed+=objectNormal*shell*uFuzz; transformed.y-=shell*shell*uFuzz*.25;' : ''}`,
     fpars: `varying float vP; varying vec3 vO; ${shell ? 'varying float vS;' : ''} uniform vec3 uC1,uC2,uDye,uSunCol; uniform float uPat,uGlow,uDyeAmt,uTime,uNight; ${GLSL_NOISE} ${PATTERN} vec3 wc;`,
-    color: `${shell ? 'float hs=vnoise(vO*38.)*.6+vnoise(vO*74.)*.4; if(hs<.30+vS*.46) discard;' : ''}
-      wc=woolColor(vO,vP); float ao=mix(.60,1.,smoothstep(.0,.75,vP)); ao*=mix(.74,1.,smoothstep(-1.,.1,normalize(vO).y)); ao*=.93+.14*vnoise(vO*26.); diffuseColor.rgb=wc*ao*${shell ? '(.70+.13*vS)' : '.72'};`,
+    color: `${shell ? 'vec3 cq=vO+vec3(sin(vO.y*31.+vO.z*17.),sin(vO.z*29.+vO.x*19.),sin(vO.x*33.+vO.y*15.))*.018*vS; float hs=vnoise(cq*64.)*.58+vnoise(cq*128.)*.42; float cv=smoothstep(-.045,.045,hs-(.26+vS*.44)); if(cv<.12) discard; diffuseColor.a=cv;' : ''}
+      wc=woolColor(vO,vP); float ao=mix(.60,1.,smoothstep(.0,.75,vP)); ao*=mix(.74,1.,smoothstep(-1.,.1,normalize(vO).y)); ao*=.86+.10*vnoise(vO*26.)+.14*vnoise(vO*70.); diffuseColor.rgb=wc*ao*${shell ? '(.70+.13*vS)' : '.72'};`,
     end: `{ float f=1.-abs(dot(normalize(vViewPosition),normal)); outgoingLight+=wc*(pow(f,2.5)*.10*(uSunCol+.12)+.03*uSunCol); outgoingLight+=wc*uGlow*(.12+uNight*.55);
       if(uPat>5.5&&uPat<6.5){ vec3 g=vO*15.; vec3 i=floor(g); float k=h31(i); float s=step(.86,k)*smoothstep(.34,.0,length(fract(g)-.5)); outgoingLight+=s*(.6+.6*sin(uTime*2.+k*60.))*vec3(1.2,1.15,1.5)*(.8+uNight); } }`,
   }); m.userData.u = u; return m

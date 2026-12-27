@@ -32,12 +32,14 @@ export function noise3(x, y, z) {
     l(l(grad(P[AA + 1], x, y, z - 1), grad(P[BA + 1], x - 1, y, z - 1), u), l(grad(P[AB + 1], x, y - 1, z - 1), grad(P[BB + 1], x - 1, y - 1, z - 1), u), v), w)
 }
 
+// One 64^3 random texture stands in for all shader noise: a single lookup instead of eight hashes
+const noiseTex = (() => { const N = 64, d = new Uint8Array(N ** 3 * 4), r = rng(99); for (let i = 0; i < d.length; i++) d[i] = r() * 256; const t = new THREE.Data3DTexture(d, N, N, N); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.needsUpdate = true; return t })()
+export const NOISE_U = { uVN: { value: noiseTex } }
 export const GLSL_NOISE = /* glsl */`
+uniform highp sampler3D uVN;
 float h31(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
 float h11(float p){ p=fract(p*.1031); p*=p+33.33; p*=p+p; return fract(p); }
-float vnoise(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
-  return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),
-             mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }
+float vnoise(vec3 p){ vec3 i=floor(p),f=p-i; f=f*f*(3.-2.*f); return textureLod(uVN,(i+f+.5)*(1./64.),0.).r; }
 float fbm(vec3 p){ return vnoise(p)*.5+vnoise(p*2.03+7.1)*.27+vnoise(p*4.1+3.3)*.15+vnoise(p*8.2+1.7)*.08; }
 `
 
@@ -48,7 +50,7 @@ float fbm(vec3 p){ return vnoise(p)*.5+vnoise(p*2.03+7.1)*.27+vnoise(p*4.1+3.3)*
  */
 export function patch(mat, o) {
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, o.uniforms || {})
+    Object.assign(s.uniforms, NOISE_U, o.uniforms || {})
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + (o.pars || ''))
     if (o.normal) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + o.normal)
     // depth materials never run beginnormal, so both parts go in begin there

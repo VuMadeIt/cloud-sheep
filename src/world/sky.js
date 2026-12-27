@@ -6,7 +6,7 @@ import { V3, lerp, rng, U, clamp } from '../core/util.js'
 const C = (h) => new THREE.Color(h)
 // everything that changes between Morning / Golden Hour / Night
 export const PHASES = {
-  morning: { label: 'Morning', sun: [0.52, 0.80, 0.42], sunCol: C('#fff1d6'), sunI: 3.5, sky: C('#a9d4ff'), ground: C('#7fae5a'), hemiI: .92,
+  morning: { label: 'Morning', sun: [-0.44, 0.66, 0.60], sunCol: C('#fff1d6'), sunI: 3.45, sky: C('#a9d4ff'), ground: C('#a3a56e'), hemiI: .80,
     zenith: C('#1866b6'), mid: C('#3a9ade'), horizon: C('#a9d6ee'), lit: C('#f7fafd'), shade: C('#7e9ac2'), night: 0, env: 0.66, exposure: 1.0, bloom: 0.10 },
   golden: { label: 'Golden Hour', sun: [0.80, 0.36, 0.30], sunCol: C('#ffb163'), sunI: 3.9, sky: C('#e7b7c6'), ground: C('#a58448'), hemiI: 0.95,
     zenith: C('#4a77c4'), mid: C('#e9a58f'), horizon: C('#ffd08a'), lit: C('#ffdcae'), shade: C('#b07f9f'), night: 0.12, env: 0.7, exposure: 1.0, bloom: 0.22 },
@@ -69,10 +69,10 @@ export class Sky {
     const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))
     const q = new THREE.Mesh(tri, this.bakeMat); q.frustumCulled = false; this.bakeScene.add(q)
 
-    const u = this.uniforms = { uA: { value: null }, uB: { value: null }, uMix: { value: 1 }, uInv: { value: new THREE.Matrix3() }, uSun: { value: new V3() }, zenith: { value: C(0) }, mid: { value: C(0) }, horizon: { value: C(0) }, lit: { value: C(0) }, shade: { value: C(0) }, sunCol: { value: C(0) }, uNight: U.uNight, uTime: U.uTime, uDrift: { value: 0 } }
+    const u = this.uniforms = { uN: { value: this.noise }, uA: { value: null }, uB: { value: null }, uMix: { value: 1 }, uInv: { value: new THREE.Matrix3() }, uSun: { value: new V3() }, zenith: { value: C(0) }, mid: { value: C(0) }, horizon: { value: C(0) }, lit: { value: C(0) }, shade: { value: C(0) }, sunCol: { value: C(0) }, uNight: U.uNight, uTime: U.uTime, uDrift: { value: 0 } }
     this.mat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: true, uniforms: u, toneMapped: false,
       vertexShader: 'varying vec3 v; void main(){ v=(modelMatrix*vec4(position,0.)).xyz; gl_Position=(projectionMatrix*vec4(mat3(viewMatrix)*v,1.)).xyww; }',
-      fragmentShader: /* glsl */`varying vec3 v; uniform samplerCube uA,uB; uniform mat3 uInv; uniform float uMix,uNight,uTime,uDrift; uniform vec3 uSun,zenith,mid,horizon,lit,shade,sunCol;
+      fragmentShader: /* glsl */`varying vec3 v; uniform samplerCube uA,uB; uniform highp sampler3D uN; uniform mat3 uInv; uniform float uMix,uNight,uTime,uDrift; uniform vec3 uSun,zenith,mid,horizon,lit,shade,sunCol;
         float h(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
         void main(){ vec3 d=normalize(uInv*normalize(v)); float y=d.y;
           vec3 c=mix(horizon,mid,smoothstep(-.05,.30,y)); c=mix(c,zenith,smoothstep(.22,.95,y)); c=mix(c,mix(horizon,mid,.35),smoothstep(.0,-.6,y));
@@ -82,14 +82,16 @@ export class Sky {
           float disc=smoothstep(.99965,.99985,s)*(1.-uNight)+smoothstep(.9988,.9991,s)*uNight*.75; c+=sunCol*disc*mix(9.,1.5,uNight);
           float a=uDrift; mat2 R=mat2(cos(a),-sin(a),sin(a),cos(a)); vec3 q=d; q.xz=R*q.xz; q.x=-q.x; q.x=-q.x;
           vec4 k=mix(textureLod(uA,q,0.),textureLod(uB,q,0.),uMix);
+          if(k.b>.004&&k.b<.998){ float w=textureLod(uN,q*5.5,0.).g*.6+textureLod(uN,q*14.,0.).g*.4; k.b=clamp(k.b+(w-.5)*1.5*k.b*(1.-k.b)*2.4,0.,1.); k.b=smoothstep(.06,.94,k.b); }
+          { float w=textureLod(uN,q*7.,0.).g; k.r=clamp(k.r+(w-.5)*.22*k.b,0.,1.); }
           vec3 cl=mix(shade,lit,clamp(k.r*1.15+(k.g-.72)*.5,0.,1.)); cl+=sunCol*pow(s,7.)*.30*(1.-k.b*.6)*(1.-uNight*.7);
           float haze=smoothstep(.16,-.10,y)*.38; cl=mix(cl,horizon,haze);
           c=mix(c,cl,k.b); gl_FragColor=vec4(c,1.); }` })
-    this.dome = new THREE.Mesh(new THREE.SphereGeometry(400, 48, 32), this.mat); this.dome.frustumCulled = false; this.dome.renderOrder = -10
+    this.dome = new THREE.Mesh(new THREE.SphereGeometry(400, 48, 32), this.mat); this.dome.frustumCulled = false; this.dome.renderOrder = 0.5
     scene.add(this.dome)
 
     this.sun = new THREE.DirectionalLight(0xffffff, 3); this.sun.castShadow = true
-    const s = this.sun.shadow; s.mapSize.set(2048, 2048); s.bias = -0.0004; s.normalBias = 0.035; s.radius = 3.2
+    const s = this.sun.shadow; s.mapSize.set(2048, 2048); s.bias = -0.0004; s.normalBias = 0.035; s.radius = 2.6
     const S = 19; Object.assign(s.camera, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 90 })
     this.hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1); scene.add(this.sun, this.sun.target, this.hemi)
     this.pmrem = new THREE.PMREMGenerator(renderer); this.envs = {}
@@ -105,10 +107,10 @@ export class Sky {
   /** soft reflections for shiny paint: a tiny blurred copy of the sky per phase */
   envFor(name) {
     if (this.envs[name]) return this.envs[name]
-    const p = PHASES[name], s = new THREE.Scene(), m = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { a: { value: p.zenith }, b: { value: p.horizon }, g: { value: p.ground }, s: { value: p.sunV }, c: { value: p.sunCol }, w: { value: p.lit } },
+    const p = PHASES[name], s = new THREE.Scene(), m = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { k: { value: this.cubes[name].rt.texture }, a: { value: p.zenith }, b: { value: p.horizon }, md: { value: p.mid }, g: { value: p.ground }, s: { value: p.sunV }, c: { value: p.sunCol }, lit: { value: p.lit }, shade: { value: p.shade } },
       vertexShader: 'varying vec3 v; void main(){ v=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: 'varying vec3 v; uniform vec3 a,b,g,s,c,w; void main(){ vec3 d=normalize(v); vec3 k=mix(b,a,smoothstep(0.,.8,d.y)); k=mix(k,w,smoothstep(.35,.75,sin(d.x*5.+1.)*sin(d.z*4.+d.y*3.))*.7*step(0.,d.y)); k=mix(g*.45,k,smoothstep(-.08,.04,d.y)); k+=c*pow(max(dot(d,s),0.),40.)*5.; gl_FragColor=vec4(k,1.); }' })
-    s.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), m)); return this.envs[name] = this.pmrem.fromScene(s, 0.02).texture
+      fragmentShader: 'varying vec3 v; uniform samplerCube k; uniform vec3 a,b,md,g,s,c,lit,shade; void main(){ vec3 d=normalize(v); vec3 q=mix(b,md,smoothstep(-.05,.3,d.y)); q=mix(q,a,smoothstep(.22,.95,d.y)); vec4 t=textureLod(k,d,0.); q=mix(q,mix(shade,lit,clamp(t.r*1.15+(t.g-.72)*.5,0.,1.))*1.1,t.b); q=mix(g*.40,q,smoothstep(-.10,.02,d.y)); q+=c*pow(max(dot(d,s),0.),220.)*22.; gl_FragColor=vec4(q,1.); }' })
+    s.add(new THREE.Mesh(new THREE.SphereGeometry(10, 48, 24), m)); return this.envs[name] = this.pmrem.fromScene(s, 0.008).texture
   }
   set(name, instant = false) {
     if (!this.cubes[name]) { this.bakeNow(name); this.queue = this.queue.filter(q => q[0] !== name) }
@@ -119,7 +121,7 @@ export class Sky {
     if (instant) this.now = clonePhase(PHASES[name])
   }
   /** whole-planet shadows for the title view, tight ones for play */
-  shadows(wide, res) { this.wide = wide; const S = wide ? 50 : 19, c = this.sun.shadow.camera; Object.assign(c, { left: -S, right: S, top: S, bottom: -S, far: wide ? 220 : 90 }); c.updateProjectionMatrix(); if (res && res !== this.sun.shadow.mapSize.x) { this.sun.shadow.mapSize.set(res, res); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null } }
+  shadows(wide, res) { this.wide = wide; const S = wide ? 50 : 17, c = this.sun.shadow.camera; Object.assign(c, { left: -S, right: S, top: S, bottom: -S, far: wide ? 220 : 90 }); c.updateProjectionMatrix(); if (res && res !== this.sun.shadow.mapSize.x) { this.sun.shadow.mapSize.set(res, res); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null } }
   /** turn the sky with the player so up is always up */
   carry(q) { this.rot.premultiply(q).normalize() }
   update(dt, playerPos) {
