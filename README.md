@@ -1,6 +1,6 @@
 # Cloud Sheep Shearer
 
-A tiny planet covered in bouncy pastel sheep whose wool never stops growing. Vacuum it, snip it, press it into bales, feed and befriend the flock, and crossbreed your way through a 20-page sheep book.
+A cozy little sheep farm on a tiny round planet. Vacuum the wool, spin it into yarn, sell it, raise a flock that loves you back, and fill a 20-page sheep book while the day goes by.
 
 ![The home base in the morning](docs/morning.jpg)
 
@@ -19,24 +19,25 @@ Then open the address it prints. `npm run build` makes a static site in `dist/`.
 | --- | --- |
 | W A S D, mouse | walk, look |
 | Shift, Space | hurry, jump |
-| 1 2 3, Q or wheel | vacuum, shears, feed |
+| 1 2 3, Q or wheel | vacuum, watering can, food |
 | Left click | use what you hold |
-| Right click | vacuum blows air to herd sheep; with feed in hand, swaps food |
-| E | talk, sell (hold), follow or stay |
+| Right click | swap food |
+| E | open doors and the gate, talk, spin (hold), fill troughs, pet |
+| Hold E on a friend | follow or stay |
 | G | whistle for friends |
 | B, F | sheep book, your flock |
-| T | Morning, Golden Hour, Night |
-| Esc | pause, volume, detail level |
+| Esc | pause, volume |
 
 ## How it works
 
-1. Shear wild sheep. The vacuum is quick, the shears pay half as much again.
-2. Hold E at the Wool Press to sell, or blow a fluffy sheep onto the red pad for a bounce bonus.
-3. Spend coins on food, upgrades, dyes and Cloud Eggs.
-4. Feed a sheep until it is your friend. Up to six friends follow you, and weather sheep help out while they do.
-5. Pair two friends in the Cuddle Pen. Some pairs make a kind you cannot find in the wild.
+1. **Wool.** Vacuum a fluffy sheep. Hold E at the spinning wheel by the barn to turn wool into yarn, then sell the yarn to Bramble at the striped stall. He takes raw wool too, for half price.
+2. **Friends.** Buy hay. Sheep come to whoever is holding food; feed one by hand until it is your friend.
+3. **The pasture.** Lead friends in and shut the gate. Keep hay and water in the two troughs. Leave the gate open and they wander.
+4. **Love.** Food, fresh water, petting, toys and lambs raise it, and happy sheep grow wool faster. Empty troughs lower it. A forgotten sheep warns you, stops following, and finally goes back to the wild.
+5. **Lambs.** Hand-feed two happy grown friends close together. Some pairs make a kind you cannot find in the wild.
+6. **The rest.** Water grass to bring it back and grow flowers. Upgrade tools at the bench in the barn, sleep in the bed after dark, and find out who has the key to the mill.
 
-Progress saves in the browser.
+A day lasts about fourteen minutes. Progress saves in the browser.
 
 ## Credits
 
