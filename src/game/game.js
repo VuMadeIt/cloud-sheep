@@ -2,52 +2,55 @@
 import * as THREE from 'three'
 import { V3, U, clamp, damp, lerp, pick } from '../core/util.js'
 import * as T from '../world/terrain.js'
-import { bakeTerrain, buildTerrainMesh, R, REGIONS, offset, arc, terrain, regionAt, riverSD, bridgeAt, standHeight, basisAt } from '../world/terrain.js'
+import { bakeTerrain, buildTerrainMesh, R, REGIONS, PASTURE, offset, arc, terrain, regionAt, riverSD, bridgeAt, standHeight, heightAt, addSolid, paintGrass } from '../world/terrain.js'
 import { buildGrass } from '../world/grass.js'
-import { Sky, PHASES } from '../world/sky.js'
+import { Sky } from '../world/sky.js'
 import { buildRiver, buildBridges } from '../world/river.js'
-import { buildFlora } from '../world/flora.js'
-import { buildHomestead, SPOT } from '../world/homestead.js'
-import { Motes, Puffs, Critters, neighbourPlanet } from '../world/fx.js'
+import { buildFlora, Garden } from '../world/flora.js'
+import { buildHomestead, SPOT, DOORS } from '../world/homestead.js'
+import { Motes, Puffs, Critters } from '../world/fx.js'
 import { makePost } from '../core/post.js'
 import { Player } from '../player/player.js'
 import { Tools } from '../player/tools.js'
-import { Flock, UNITS } from '../sheep/flock.js'
-import { SPECIES, BY, RARITY, valueOf, offspring, roll } from '../sheep/species.js'
+import { Flock } from '../sheep/flock.js'
+import { SPECIES, BY, valueOf } from '../sheep/species.js'
 import { UI } from '../ui/ui.js'
 import { Portraits } from '../ui/portraits.js'
 import { Sound } from '../audio/audio.js'
 import { Kit } from '../world/kit.js'
-import { UP, FOOD, DYES, EGG_COST, bagCount, bagWorth, bagSize, load, save, wipe, seen } from './state.js'
+import { UP, FOOD, DYES, TOYS, EGG_COST, RAW, bagCount, bagWorth, yarnCount, yarnWorth, bagSize, load, save, wipe, seen } from './state.js'
 
-const Q = { low: { pr: 1, grass: .35, flora: .6, fuzz: false, sky: 512, shadow: 1024 }, mid: { pr: 1.3, grass: .7, flora: 1, fuzz: true, sky: 1024, shadow: 2048 }, high: { pr: 1.65, grass: 1, flora: 1, fuzz: true, sky: 1536, shadow: 2048 } }
-const PH = ['morning', 'golden', 'night'], HOME = REGIONS[0].d, _a = new V3(), _b = new V3(), _c = new THREE.Color()
+const Q = { pr: 1.65, sky: 1024 }, TOOLS = ['vac', 'can', 'feed'], HOME = REGIONS[0].d, _a = new V3(), _b = new V3(), _c = new THREE.Color(), _q = new THREE.Quaternion()
+const DAY = 15 / 600, NIGHT = 9 / 240 // game hours a second: ten minutes of daylight, four of dark
 const nextFrame = () => new Promise(r => { let done = false; const f = () => { if (!done) { done = true; r() } }; requestAnimationFrame(f); setTimeout(f, 60) })
+const rnd = (o, k) => o.set(Math.random() - .5, Math.random() - .5, Math.random() - .5).multiplyScalar(k)
 
 export class Game {
   constructor(canvas) {
-    this.canvas = canvas; this.state = load(); this.test = location.search.includes('test'); this.quality = Q[this.state.set.q] || Q.high; if (this.test) this.quality = { ...Q.high, pr: 1, sky: 512 }
+    this.canvas = canvas; this.state = load(); this.test = location.search.includes('test'); this.quality = this.test ? { ...Q, pr: 1, sky: 512 } : Q
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: this.test }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NoToneMapping; r.info.autoReset = false
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, .04, 900); this.scene.add(this.cam)
-    this.sound = new Sound(); this.ui = new UI(this); this.food = 'hay'; this.t = 0; this.hold = 0; this.mode = 'title'; this.dx = this.dy = 0; this.maxFlock = 24; this.region = REGIONS[0]; this.scale = 1; this.fpsT = 0; this.fpsN = 0; this.tickers = []; this.gaze = {}
+    this.sound = new Sound(); this.ui = new UI(this); this.food = 'hay'; this.t = 0; this.mode = 'title'; this.dx = this.dy = 0; this.maxFlock = 24; this.region = REGIONS[0]; this.scale = 1; this.fpsT = 0; this.fpsN = 0; this.tickers = []; this.gaze = {}
+    this.toyJoy = Object.fromEntries(Object.entries(TOYS).map(([k, v]) => [k, v.joy])); this.spin = 0; this.wound = 0; this.fade = 0
   }
   async boot() {
-    const ui = this.ui, S = this.scene; ui.loading(.05); await nextFrame()
+    const ui = this.ui, S = this.scene, s = this.state; ui.loading(.05); await nextFrame()
     await bakeTerrain(async p => { ui.loading(.05 + p * .3); await nextFrame() }); S.add(buildTerrainMesh()); ui.loading(.45); await nextFrame()
-    this.grass = buildGrass(this.quality.grass); S.add(this.grass, buildRiver(), buildBridges()); this.home = buildHomestead(); S.add(this.home); ui.loading(.6); await nextFrame()
-    this.flora = buildFlora(this.quality.flora); S.add(this.flora); ui.loading(.75); await nextFrame()
-    this.sky = new Sky(this.r, S, this.quality.sky); this.sky.set(PH.includes(this.state.phase) ? this.state.phase : 'morning', true); this.sound.phase = this.sky.phase; this.sky.shadows(true, this.quality.shadow)
-    this.motes = new Motes(); this.puffs = new Puffs(); this.planet = neighbourPlanet(this.sky); S.add(this.motes.mesh, this.puffs.mesh, this.planet); this.critters = new Critters(S, this.motes)
-    this.player = new Player(this.cam, this.sky); this.player.boots = this.state.up.boots; if (this.state.at) this.place(this.state.at); this.tools = new Tools(this.cam); this.tools.root.visible = false; this.flock = new Flock(this)
-    for (const f of this.state.flock) this.flock.add(f.id, new V3(...f.d), { ...f, d: new V3(...f.d), friend: true, home: HOME.clone(), rig: null }); this.flock.populate(); this.makeBale(); this.makeEgg()
-    this.pics = new Portraits(this.r, this.sky.envFor('morning')); this.post = makePost(this.r, S, this.cam, { ao: this.state.set.q !== 'low' }); this.resize(); addEventListener('resize', () => this.resize()); this.input(); this.applySettings(); ui.loading(.9); await nextFrame()
-    this.step(0.016); if (!this.test) { this.render(); this.warm = ['bramble', ...SPECIES.map(s => s.id)] } ui.loading(1); this.last = performance.now(); if (!this.test) this.r.setAnimationLoop(() => this.loop()); ui.ready(() => this.begin()); window.ready = true; if (this.hot?.play) this.resume()
+    this.grass = buildGrass(1); S.add(this.grass, buildRiver(), buildBridges()); this.home = buildHomestead(); S.add(this.home); ui.loading(.6); await nextFrame()
+    this.flora = buildFlora(1); this.garden = new Garden(s.garden); S.add(this.flora, this.garden.root); ui.loading(.75); await nextFrame()
+    this.sky = new Sky(this.r, S, this.quality.sky); this.sky.setHour(s.hour); if (this.test) this.sky.bakeNow(); this.sound.phase = this.sky.phase; this.sky.shadows(true)
+    this.motes = new Motes(); this.puffs = new Puffs(); S.add(this.motes.mesh, this.puffs.mesh); this.critters = new Critters(S, this.motes)
+    this.player = new Player(this.cam, this.sky); this.player.boots = s.up.boots; if (s.at) this.place(s.at); this.tools = new Tools(this.cam); this.tools.root.visible = false; this.flock = new Flock(this)
+    for (const f of s.flock) { const d = f.d ? new V3(...f.d) : offset(HOME, -2 + Math.random() * 6, 1 + Math.random() * 4); this.flock.add(f.id, d, { love: 60, ...f, d, friend: true, home: HOME.clone(), rig: null }) } this.flock.populate(); this.makeEgg()
+    this.setGate(s.gate, true); if (s.mill) DOORS.mill.locked = false; for (const k in s.toys) this.showToy(k)
+    this.pics = new Portraits(this.r); this.post = makePost(this.r, S, this.cam); this.resize(); addEventListener('resize', () => this.resize()); this.input(); this.applySettings(); ui.loading(.9); await nextFrame()
+    this.step(0.016); if (!this.test) { this.render(); this.warm = ['bramble', ...SPECIES.map(x => x.id)] } ui.loading(1); this.last = performance.now(); if (!this.test) this.r.setAnimationLoop(() => this.loop()); ui.ready(() => this.begin()); window.ready = true; if (this.hot?.play) this.resume()
   }
   place(a) { const p = this.player; p.d.fromArray(a.d).normalize(); p.f.fromArray(a.f); p.fixF(); p.pitch = a.p; p.gh = standHeight(p.d); this.sky.rot.fromArray(a.r).normalize() }
   spotNow() { const p = this.player, r = (v) => v.toArray().map(n => +n.toFixed(5)); return { d: r(p.d), f: r(p.f), p: +p.pitch.toFixed(3), r: r(this.sky.rot) } }
-  /** a new version of the page was published while playing: carry on without the title */
-  resume() { this.ui.begin(); this.sky.shadows(false); this.mode = 'play'; this.tools.root.visible = true; this.sky.prebake(); addEventListener('pointerdown', () => this.sound.start(), { once: true }); this.ui.toast('Graphics updated', 1800) }
-  begin() { this.sound.start(); this.sound.fanfare(3); this.ui.begin(); this.capture(); this.mode = 'fly'; this.flyT = 0; this.flyFrom = { p: this.cam.position.clone(), q: this.cam.quaternion.clone() }; this.sky.prebake() }
+  /** a new version of the page arrived while playing: carry on without the title */
+  resume() { this.ui.begin(); this.sky.shadows(false); this.mode = 'play'; this.tools.root.visible = true; addEventListener('pointerdown', () => this.sound.start(), { once: true }); this.ui.toast('Game updated', 1800) }
+  begin() { this.sound.start(); this.sound.fanfare(3); this.ui.begin(); this.capture(); this.mode = 'fly'; this.flyT = 0; this.flyFrom = { p: this.cam.position.clone(), q: this.cam.quaternion.clone() } }
   resize() { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, this.quality.pr) * this.scale; this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.r.setPixelRatio(pr); this.r.setSize(w, h, false); this.post.setSize(w, h, pr); this.motes.mat.uniforms.uH.value = h * pr }
 
   // ---- input
@@ -56,85 +59,138 @@ export class Game {
     addEventListener('keydown', e => { if (e.repeat) { if (['Space', 'Tab'].includes(e.code)) e.preventDefault(); return } if (this.mode !== 'play') return
       if (this.ui.isOpen) { if (e.code === 'Escape' || (e.code === 'KeyB' && this.ui.panel === 'book') || (e.code === 'KeyF' && this.ui.panel === 'flock') || e.code === 'KeyE') { e.preventDefault(); this.ui.close() } return }
       k[e.code] = true; if (['Space', 'Tab'].includes(e.code)) e.preventDefault()
-      const m = { Digit1: () => this.tool('vac'), Digit2: () => this.tool('shears'), Digit3: () => this.tool('feed'), KeyQ: () => this.tool({ vac: 'shears', shears: 'vac', feed: 'vac' }[this.tools.cur]), KeyB: () => { this.sound.page(); this.ui.show('book') }, KeyF: () => this.ui.show('flock'), KeyT: () => this.setPhase(PH[(PH.indexOf(this.sky.phase) + 1) % 3]), KeyG: () => this.whistle(), KeyE: () => this.interact(), KeyM: () => { const s = this.state.set; s.music = s.music ? 0 : .55; this.applySettings() }, Escape: () => this.ui.show('pause'), KeyP: () => this.ui.show('pause') }; m[e.code]?.() })
-    addEventListener('keyup', e => { k[e.code] = false }); addEventListener('blur', () => { for (const q in k) k[q] = false; this.lmb = this.rmb = false })
+      const m = { Digit1: () => this.tool('vac'), Digit2: () => this.tool('can'), Digit3: () => this.tool('feed'), KeyQ: () => this.cycle(1), KeyB: () => { this.sound.page(); this.ui.show('book') }, KeyF: () => this.ui.show('flock'), KeyG: () => this.whistle(), KeyE: () => this.interact(), KeyM: () => { const s = this.state.set; s.music = s.music ? 0 : .55; this.applySettings() }, Escape: () => this.ui.show('pause'), KeyP: () => this.ui.show('pause') }; m[e.code]?.() })
+    addEventListener('keyup', e => { k[e.code] = false; if (e.code === 'KeyE') this.letGo() }); addEventListener('blur', () => { for (const q in k) k[q] = false; this.lmb = false; this.petting = null })
     addEventListener('mousemove', e => { if (this.mode !== 'play' || this.ui.isOpen) return; if (this.locked || this.drag) { const s = .0021 * this.state.set.sens; this.player.look(e.movementX * s, e.movementY * s); this.dx += e.movementX * s; this.dy += e.movementY * s } })
-    c.addEventListener('mousedown', e => { if (this.mode !== 'play') return; if (!this.locked) { this.capture(); this.drag = true; if (!this.noLock) return } if (e.button === 0) { this.lmb = true; this.click() } if (e.button === 2) { this.rmb = true; if (this.tools.cur === 'feed') this.nextFood() } })
-    addEventListener('mouseup', e => { if (e.button === 0) this.lmb = false; if (e.button === 2) this.rmb = false; this.drag = false }); addEventListener('contextmenu', e => e.preventDefault())
-    addEventListener('wheel', e => { if (this.mode !== 'play' || this.ui.isOpen || performance.now() - (this.wh || 0) < 180) return; this.wh = performance.now(); const l = ['vac', 'shears', 'feed'], i = l.indexOf(this.tools.next || this.tools.cur); this.tool(l[(i + (e.deltaY > 0 ? 1 : 2)) % 3]) }, { passive: true })
+    c.addEventListener('mousedown', e => { if (this.mode !== 'play') return; if (!this.locked) { this.capture(); this.drag = true; if (!this.noLock) return } if (e.button === 0) { this.lmb = true; this.click() } if (e.button === 2 && this.tools.cur === 'feed') this.nextFood() })
+    addEventListener('mouseup', e => { if (e.button === 0) this.lmb = false; this.drag = false }); addEventListener('contextmenu', e => e.preventDefault())
+    addEventListener('wheel', e => { if (this.mode !== 'play' || this.ui.isOpen || performance.now() - (this.wh || 0) < 180) return; this.wh = performance.now(); this.cycle(e.deltaY > 0 ? 1 : 2) }, { passive: true })
     document.addEventListener('pointerlockchange', () => { const was = this.locked; this.locked = document.pointerLockElement === c; if (was && !this.locked && !this.ui.isOpen && this.mode === 'play' && !this.releasing) this.ui.show('pause'); this.releasing = false }); document.addEventListener('pointerlockerror', () => { this.noLock = true })
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.store(); this.sound.cur?.pause() } else if (this.sound.on) this.sound.cur?.play().catch(() => {}) })
   }
   capture() { if (this.test) return; try { const p = this.canvas.requestPointerLock?.(); p?.catch?.(() => { this.noLock = !this.everLocked }); p?.then?.(() => { this.everLocked = true }) } catch { this.noLock = true } }
-  release() { this.lmb = this.rmb = false; for (const q in this.player.keys) this.player.keys[q] = false; if (document.pointerLockElement) { this.releasing = true; document.exitPointerLock() } }
+  release() { this.lmb = false; this.petting = null; for (const q in this.player.keys) this.player.keys[q] = false; if (document.pointerLockElement) { this.releasing = true; document.exitPointerLock() } }
   tool(n) { if (this.tools.select(n)) this.sound.ui() }
+  cycle(by) { this.tool(TOOLS[(TOOLS.indexOf(this.tools.next || this.tools.cur) + by) % 3]) }
   nextFood() { const l = Object.keys(FOOD), i = l.indexOf(this.food); for (let j = 1; j <= 3; j++) { const f = l[(i + j) % 3]; if (this.state.food[f] > 0 || j === 3) { this.food = f; break } } this.sound.ui() }
-  setPhase(p) { if (p === this.sky.phase) return; this.sky.set(p); this.state.phase = p; this.sound.music(p); this.sound.bell({ morning: 1046, golden: 880, night: 659 }[p], .07); this.ui.toast(PHASES[p].label, 1500) }
+  anyFood() { const F = this.state.food; if (F[this.food] > 0) return this.food; const o = Object.keys(F).find(k => F[k] > 0); if (o) this.food = o; return o }
   applySettings() { const s = this.state.set; this.sound.setVol('music', s.music); this.sound.setVol('sfx', s.sfx) }
-  applyQuality() { this.quality = Q[this.state.set.q]; this.post.ao = this.state.set.q !== 'low'; this.scale = 1; this.scene.remove(this.grass); this.grass.traverse(o => { o.geometry?.dispose(); o.material?.dispose() }); this.grass = buildGrass(this.quality.grass); this.scene.add(this.grass); this.sky.shadows(false, this.quality.shadow); for (const s of this.flock.list) if (s.rig) { this.scene.remove(s.rig.root); s.rig.dispose(); s.rig = null } this.resize() }
-  store() { const s = this.state; if (this.wiped) return; if (this.mode === 'play') s.at = this.spotNow(); s.flock = this.flock.friends.map(f => ({ id: f.id, name: f.name, dye: f.dye, wool: +f.wool.toFixed(2), age: f.age, follow: f.follow, hearts: f.hearts, d: f.d.toArray().map(v => +v.toFixed(5)) })); save(s) }
+  store() { const s = this.state; if (this.wiped) return; if (this.mode === 'play') s.at = this.spotNow(); s.garden = this.garden.data; const n = (v) => +v.toFixed(3); s.flock = this.flock.friends.map(f => ({ id: f.id, name: f.name, dye: f.dye, wool: n(f.wool), age: f.age, follow: f.follow, hearts: f.hearts, love: n(f.love), food: n(f.food), water: n(f.water), d: f.d.toArray().map(v => +v.toFixed(5)) })); save(s) }
   reset() { this.wiped = true; wipe(); location.reload() }
+  after(t, fn) { this.tickers.push({ t, fn }) }
 
-  // ---- economy
+  // ---- wool, yarn, coins
   earn(n) { n = Math.round(n); this.state.coins += n; this.ui.gain(n) }
   pay(n) { if (this.state.coins < n) { this.sound.no(); return false } this.state.coins -= n; this.sound.coin(2); return true }
-  addWool(s, n, mult = 1) { const b = this.state.bag[s.id] ||= { n: 0, v: 0 }; b.n += n; b.v += n * valueOf(s.id) * mult * (s.dye ? 1.25 : 1); const k = this.state.book[s.id]; if (k) k.wool = (k.wool || 0) + n }
-  buyFood(k) { if (this.pay(FOOD[k].cost)) { this.state.food[k]++; this.state.bought = true; this.food = k } }
+  addWool(s, n) { const b = this.state.bag[s.id] ||= { n: 0, v: 0 }; b.n += n; b.v += n * valueOf(s.id) * (s.dye ? 1.25 : 1); const k = this.state.book[s.id]; if (k) k.wool = (k.wool || 0) + n }
+  bonus() { return this.flock.has('frosty') ? 1.2 : 1 }
+  prices() { const s = this.state, b = this.bonus(); return { yarn: Math.round(yarnWorth(s) * b), raw: Math.round(bagWorth(s) * RAW * b) } }
+  /** raw wool in the bag becomes balls of yarn, a little every frame the wheel turns */
+  windYarn(dt) {
+    const s = this.state, n = bagCount(s), take = Math.min(1, dt * Math.max(14, this.spinFrom / 2.2) / n); let id
+    for (id of Object.keys(s.bag)) { const b = s.bag[id], y = s.yarn[id] ||= { n: 0, v: 0 }, q = b.n * take, v = b.v * take; y.n += q; y.v += v; b.n -= q; b.v -= v; if (b.n < .02) delete s.bag[id] }
+    this.wound += n * take; s.spun = s.spun || yarnCount(s) > 1; const G = SPOT.spin.g.userData
+    if (Math.random() < dt * 26) this.puffs.fly(this.tools.nozzleAt(new V3()), _a.set(-.95, 1.05, .05).applyMatrix4(SPOT.spin.m).clone(), BY[id].c[0], .10, .45, .7); if (Math.random() < dt * 7) this.sound.pluck(Math.floor(this.wound / 5) % 8)
+    if (this.wound > 6) { this.wound = 0; const at = G.yarn.getWorldPosition(new V3()); this.puffs.fly(at, () => this.tools.nozzleAt(_b), BY[id].c[0], .13, .55, .5); this.sound.bell(1174, .035, 0, .6) } if (n * (1 - take) < .05) { s.bag = {}; this.sound.fanfare(3); this.ui.toast(`<b>${Math.round(yarnCount(s))} yarn</b> ready. Bramble at the striped stall buys it.`, 3600); this.store() }
+  }
+  sell(kind) { const s = this.state, v = this.prices()[kind]; if (!v) return; if (kind === 'yarn') s.yarn = {}; else s.bag = {}; s.sold = true; this.earn(v); for (let i = 0; i < Math.min(10, 2 + v / 12); i++) setTimeout(() => this.sound.coin(i), i * 75); this.store() }
+  buyFood(k, n = 1) { if (this.pay(FOOD[k].cost * n)) { this.state.food[k] += n; this.state.bought = true; this.food = k } }
   buyEgg() { if (this.pay(EGG_COST)) this.state.eggs++ }
   buyDye(k) { if (this.pay(DYES[k][2])) this.state.dyes[k] = true }
+  buyToy(k) { if (!this.state.toys[k] && this.pay(TOYS[k].cost)) { this.state.toys[k] = true; this.showToy(k); this.sound.fanfare(3); this.store() } }
   upgrade(k) { const l = this.state.up[k]; if (this.pay(UP[k].cost[l])) { this.state.up[k]++; this.sound.fanfare(3); this.player.boots = this.state.up.boots } }
-  dye(s, hex) { s.dye = hex; s.rig?.dye(hex); this.sound.pop() }
-  setFree(s) { s.friend = s.follow = false; s.hearts = 0; s.home = s.d.clone(); this.store() }
-  toggleFollow(s) { if (!s.follow && this.flock.followers.length >= 6) { this.ui.toast('Six followers is a full parade'); this.sound.no(); return } s.follow = !s.follow; s.state = 'idle'; s.love = 1; this.sound.baa(s.age < 1 ? .6 : 1); this.hearts(s, 3) }
-  order() { const s = this.state; if (!s.order) { const known = SPECIES.filter(x => s.book[x.id] && x.rar !== 'legendary'), id = (known.length ? pick(known.slice(-6)) : SPECIES[0]).id, n = Math.min(bagSize(s.up.bag), 8 + 2 * Math.floor(Math.random() * 5)); s.order = { id, n, pay: Math.round(n * valueOf(id) * 2.4) } } return s.order }
-  fillOrder() { const s = this.state, o = s.order, b = o && s.bag[o.id]; if (!b || b.n < o.n) return; b.v *= 1 - o.n / b.n; b.n -= o.n; if (b.n < .01) delete s.bag[o.id]; this.earn(o.pay); this.sound.fanfare(4); s.order = null; s.orders++ }
+  order() { const s = this.state; if (!s.order) { const known = SPECIES.filter(x => s.book[x.id] && x.rar !== 'legendary'), id = (known.length ? pick(known.slice(-6)) : SPECIES[0]).id, n = 8 + 2 * Math.floor(Math.random() * 5); s.order = { id, n, pay: Math.round(n * valueOf(id) * 2.2) } } return s.order }
+  fillOrder() { const s = this.state, o = s.order, b = o && s.yarn[o.id]; if (!b || b.n < o.n) return; b.v *= 1 - o.n / b.n; b.n -= o.n; if (b.n < .05) delete s.yarn[o.id]; this.earn(o.pay); this.sound.fanfare(4); s.order = null; s.orders++ }
   discover(id) { const b = this.state.book; if (b[id]) return; b[id] = { at: Date.now(), friend: 0, wool: 0 }; this.ui.found(id); this.sound.fanfare(5); this.store(); if (seen(this.state) === SPECIES.length) setTimeout(() => this.ui.toast('<b>The book is complete.</b> Every sheep on the planet knows your name.', 8000), 5000) }
   luck() { return this.flock.has('clover') ? .12 : 0 }
   setTalk(v) { SPOT.bramble.g.userData.talk = v }
-  hearts(s, n = 4) { this.motes.burst(this.flock.at(s, (s.rig?.cy || .6) + (s.rig?.ry || .4) + .1), n, { kind: 'heart', color: ['#ff5f8a', '#ff8fb0'], size: .17, life: 1.4, spread: .9, up: .9, drag: 1 }) }
-  woolColor(s) { if (s.dye) return s.dye; if (s.id === 'rainbow') return _c.setHSL(Math.random(), .8, .75).getStyle(); return s.sp.c[Math.random() < .7 ? 0 : 1] }
 
-  // ---- press
-  makeBale() { const k = new Kit(); k.box(.5, .4, .4, '#fffaf0', [0, 0, 0], [0, 0, 0], 'matte', .15); for (const x of [-.12, .12]) k.box(.05, .42, .42, '#c93d33', [x, 0, 0], [0, 0, 0], 'satin', .02); this.bale = k.build(); this.bale.visible = false; this.scene.add(this.bale); this.press = { kick: 0, spin: 0, q: [] } }
-  hopper(o = new V3()) { return o.set(.2, 2.15, 0).applyMatrix4(SPOT.press.m) }
-  fireBale() { const c = SPOT.press.g.userData.cannon; c.updateWorldMatrix(true, false); const p = _a.set(0, 1.5, 0).applyMatrix4(c.matrixWorld).clone(), v = _b.set(0, 1, 0).transformDirection(c.matrixWorld).multiplyScalar(26).clone(); Object.assign(this.press, { kick: 1, ball: { p, v, t: 0 } }); this.sound.thump(); this.motes.burst(p, 22, { kind: 'smoke', color: ['#fff', '#ffe3ee', '#e8f2ff'], size: .75, life: 1.5, spread: 3, up: 1.4, drag: 2.4, grow: 1.4 }); this.motes.burst(p, 14, { kind: 'dot', color: '#fff', size: .09, life: 1, spread: 5, up: 3, grav: 6 }) }
-  sell() { const s = this.state; let v = bagWorth(s); if (!v) return; if (this.flock.has('frosty')) v *= 1.2; s.bag = {}; s.sold = true; this.fireBale(); this.earn(v); for (let i = 0; i < Math.min(10, 2 + v / 12); i++) setTimeout(() => this.sound.coin(i), 200 + i * 75); this.store() }
-  padCheck(s) { if ((s.padT || 0) > this.t || arc(s.d, SPOT.pad.d) > .8 + (s.rad || .5) * .35) return; s.padT = this.t + 5; const n = s.wool * UNITS, v = n * valueOf(s.id) * 1.5 * (s.dye ? 1.25 : 1), from = this.flock.at(s, .8); s.wool = .06; s.jig = 1; s.y = .01; s.vy = 6.4; this.sound.boing(); this.sound.baa(.9)
-    for (let i = 0; i < 26; i++) this.puffs.fly(_a.copy(from).add(_b.set(Math.random() - .5, Math.random() - .5, Math.random() - .5)), this.hopper(), this.woolColor(s), .13 + Math.random() * .08, .5 + Math.random() * .4, 1.2); const k = this.state.book[s.id]; if (k) k.wool += n; this.after(.95, () => { this.fireBale(); this.earn(v); this.state.sold = true; this.sound.coin(3) }); this.ui.toast('Bounce bonus! Half as much again.', 1900) }
-  after(t, fn) { this.tickers.push({ t, fn }) }
+  // ---- friends
+  dye(s, hex) { s.dye = hex; s.rig?.dye(hex); this.sound.pop() }
+  setFree(s) { s.friend = s.follow = false; s.hearts = 0; s.home = s.d.clone(); this.store() }
+  toggleFollow(s) { if (!s.follow && s.love < 20) { this.ui.toast(`${s.name} would rather not. Food, water and a pat might help.`); this.sound.baa(.9); return } if (!s.follow && this.flock.followers.length >= 6) { this.ui.toast('Six followers is a full parade'); this.sound.no(); return } s.follow = !s.follow; s.state = 'idle'; s.t = 1; s.glad = 1; this.sound.baa(s.age < 1 ? .6 : 1); if (s.follow) this.hearts(s, 3) }
+  pet(s) { s.glad = 1.4; s.jig = .5; s.squash = .07; this.sound.baa(s.age < 1 ? .6 : 1); this.hearts(s, 3); if ((s.petT || -99) + 25 < this.t) { s.petT = this.t; this.flock.cheer(s, 5) } if (s.state === 'sleep') { s.state = 'idle'; s.t = 2 } }
+  letGo() { const s = this.petting; this.petting = null; if (s) this.pet(s) }
+  hearts(s, n = 4) { this.motes.burst(this.flock.at(s, (s.rig?.cy || .6) + (s.rig?.ry || .4) + .1), n, { kind: 'heart', color: ['#ee7f92', '#f7a9b4'], size: .15, life: 1.5, spread: .8, up: .8, drag: 1 }) }
+  woolColor(s) { if (s.dye) return s.dye; if (s.id === 'rainbow') return _c.setHSL(Math.random(), .7, .78).getStyle(); return s.sp.c[Math.random() < .75 ? 0 : 1] }
+  born(a, b, id) {
+    const d = a.d.clone().add(b.d).normalize(), l = this.flock.add(id, offset(d, .6, .5), { friend: true, follow: a.follow && b.follow && this.flock.followers.length < 6, age: 0, wool: .5, hearts: 99, love: 75, food: 1, water: 1, y: .3, vy: 2, home: HOME.clone() }); this.state.bred = true; for (const s of [a, b]) { this.flock.cheer(s, 25); s.glad = 2.5 }
+    this.hearts(l, 14); this.sound.fanfare(4); this.sound.baa(.55); this.ui.toast(`<b>${l.name}</b> the ${BY[id].name} lamb is here`, 3600); this.discover(id); this.state.book[id].friend++; this.store()
+  }
+  whistle() { this.sound.tone(900, 1500, .16, .06); this.sound.tone(1500, 1150, .22, .06, 'sine', .17); const p = this.player, f = this.flock.followers; if (f.length) { f.forEach(s => { if (arc(s.d, p.d) > 5) this.flock.recall(s) }); return } const l = this.flock.friends.filter(s => s.love >= 20 && !(this.flock.inPasture(s) && !DOORS.gate.open)).sort((a, b) => arc(a.d, p.d) - arc(b.d, p.d)).slice(0, 3); l.forEach(s => { s.follow = true; if (arc(s.d, p.d) > 12) this.flock.recall(s) }); if (!l.length) this.ui.toast(this.flock.friends.length ? 'Everyone is in the pasture. Open the gate first.' : 'No friends in earshot yet') }
+  giveFood(s) {
+    if (!s || this.tools.kick > .25) return; const k = this.anyFood(); if (!k) { this.sound.no(); this.ui.toast('No food left. Bramble sells hay at the striped stall.'); return }
+    this.state.food[k]--; this.tools.kick = 1; if (s.state === 'sleep') { s.state = 'idle'; s.t = 2 } const r = this.flock.feed(s, FOOD[k]); this.sound.munch('feed'); this.hearts(s, r === 'friend' ? 16 : 4); s.glad = 1.2; s.jig = .4; this.discover(s.id)
+    if (r === 'friend') { this.state.book[s.id].friend++; if (this.flock.friends.length > this.maxFlock) { s.friend = s.follow = false; this.ui.toast('Your flock is full. Set someone free to make room.') } else { if (this.flock.followers.length > 6) s.follow = false; this.sound.fanfare(4); this.ui.toast(`<b>${s.name}</b> the ${s.sp.name} is your friend now`, 3600) } this.store() }
+    else if (r === 'happy' && s.age >= 1 && s.love >= 55 && this.flock.friends.some(o => o !== s && o.age >= 1 && o.love >= 55 && o.eager <= 0 && arc(o.d, s.d) < 7)) this.ui.toast(`${s.name} is feeling sociable. Feed a friend nearby too.`, 3200)
+  }
 
-  // ---- nest, pen
-  makeEgg() { const k = new Kit(); k.lathe([[0, 0], [.14, .02], [.21, .13], [.2, .26], [.12, .40], [0, .46]], '#eaf4ff', undefined, undefined, 1, 'gloss', 28); for (const [a, y, q] of [[.4, .2, .075], [.8, .23, .06], [2.6, .14, .07], [3.0, .18, .055], [4.6, .27, .06], [5.0, .24, .05]]) k.ball(q, '#9cc8f5', [Math.cos(a) * .175, y, Math.sin(a) * .175], [1, .7, 1], 'satin', 12); this.egg = k.build(); this.egg.visible = false; const h = new THREE.Group(); h.add(this.egg); h.applyMatrix4(SPOT.nest.m); this.scene.add(h); this.egg.position.y = .16 }
-  hatch() { const s = this.state, l = SPECIES.filter(x => x.egg); let r = Math.random() * l.reduce((a, b) => a + b.egg, 0), id = l[0].id; const fresh = l.filter(x => !s.book[x.id]); for (const x of l) if ((r -= x.egg) <= 0) { id = x.id; break } if (fresh.length && Math.random() < .6) id = pick(fresh).id; s.egg = null; s.hatched = true
-    const d = SPOT.nest.d.clone().lerp(HOME, .22).normalize(), q = this.flock.add(id, d, { friend: true, follow: this.flock.followers.length < 6, age: .15, wool: .5, hearts: 99, y: .4, vy: 3, home: HOME.clone() }); this.motes.burst(SPOT.nest.d.clone().multiplyScalar(R + 1), 40, { kind: 'star', color: ['#fff2b0', '#bfe2ff', '#ffc6e0'], glow: 1.6, size: .3, life: 1.3, spread: 4, up: 2 }); this.sound.pop(); this.sound.fanfare(5); this.discover(id); this.state.book[id].friend++; this.hearts(q) }
-  breedCost(a, b) { const o = ['common', 'uncommon', 'rare', 'epic', 'legendary'], t = Math.max(o.indexOf(a.sp.rar), o.indexOf(b.sp.rar)); return [{ k: 'hay', n: 3 }, { k: 'apple', n: 2 }, { k: 'cake', n: 1 }, { k: 'cake', n: 2 }, { k: 'cake', n: 3 }][t] }
-  breed(a, b) { const c = this.breedCost(a, b); if (this.breeding || this.state.food[c.k] < c.n) return; this.state.food[c.k] -= c.n; const P = SPOT.pen, id = roll(offspring(a.id, b.id, this.luck())); [a, b].forEach((s, i) => { s.wasF = s.follow; s.follow = false; s.pen = true; s.state = 'idle'; s.v.set(0, 0, 0); s.wool = Math.min(s.wool, .8); s.d.copy(offset(P.d, i ? .62 : -.62, 0)); s.f.copy(P.d).sub(s.d).normalize(); s.y = .8; s.vy = 0; s.t = Math.random() }); this.breeding = { a, b, id, t: 7 }; this.sound.baa(1); this.after(.4, () => this.sound.baa(.85)); this.ui.toast(`${a.name} and ${b.name} are getting acquainted`, 3200) }
-  born() { const { a, b, id } = this.breeding, P = SPOT.pen, out = (i) => offset(P.d, 0, 0).lerp(HOME, .34 + i * .10).normalize(); this.breeding = null; this.state.bred = true;[a, b].forEach((s, i) => { s.pen = false; s.d.copy(offset(out(i), i ? .9 : -.9, 0)); s.y = .6; s.vy = 1; s.follow = s.wasF; s.love = 2 }); const l = this.flock.add(id, out(.5), { friend: true, follow: this.flock.followers.length < 6, age: 0, wool: .5, hearts: 99, y: .5, vy: 3, home: HOME.clone() }); this.hearts(l, 14); this.sound.fanfare(4); this.sound.baa(.55); if (this.state.book[id]) this.ui.toast(`<b>${l.name}</b> the ${BY[id].name} lamb is here`, 3400); this.discover(id); this.state.book[id].friend++; this.store() }
-  whistle() { this.sound.tone(900, 1500, .16, .06); this.sound.tone(1500, 1150, .22, .06, 'sine', .17); const f = this.flock.followers; if (f.length) { f.forEach(s => { if (arc(s.d, this.player.d) > 5) this.flock.recall(s) }); return } const l = this.flock.friends.filter(s => !s.pen).sort((a, b) => arc(a.d, this.player.d) - arc(b.d, this.player.d)).slice(0, 3); l.forEach(s => { s.follow = true; if (arc(s.d, this.player.d) > 12) this.flock.recall(s) }); if (!l.length) this.ui.toast('No friends in earshot yet') }
+  // ---- the ranch: doors, troughs, toys, bed, nest
+  setGate(open, quiet) { DOORS.gate.open = open; this.state.gate = open; if (quiet) DOORS.gate.k = open ? 1 : 0; else { this.sound.latch(); this.sound.door(open) } }
+  useDoor(n) {
+    const D = DOORS[n], s = this.state; if (n === 'gate') { this.setGate(!D.open); if (!D.open) { const m = this.flock.friends.filter(q => this.flock.inPasture(q)).length; if (m) { s.penned = true; this.ui.toast(m === 1 ? 'One friend safe in the pasture' : `${m} friends safe in the pasture`) } } this.store(); return }
+    if (D.locked) { if (!s.key) { D.shake = .5; this.sound.rattle(); this.ui.toast(seen(s) >= 4 ? 'Locked. Bramble has something for you.' : 'Locked. Maybe Bramble knows who has the key.', 3000); return } D.locked = false; s.mill = true; this.sound.unlock(); this.ui.toast('The old key turns', 2200); this.after(.5, () => { D.open = true; this.sound.door(true) }); this.store(); return }
+    D.open = !D.open; this.sound.door(D.open)
+  }
+  fillFeed() { const s = this.state, k = this.anyFood(); if (s.stock.feed > .97) return this.ui.toast('The hay trough is full'); if (!k) { this.sound.no(); return this.ui.toast('No food to put in. Bramble sells hay.') } s.food[k]--; s.stock.feed = Math.min(1, s.stock.feed + FOOD[k].fill * 1.4); if (s.stock.feed > .15 && s.stock.water > .15) s.filled = true; this.sound.munch('feed'); const at = SPOT.feed.d.clone().multiplyScalar(R + heightAt(SPOT.feed.d) + .55); this.motes.burst(at, 12, { kind: 'dot', color: ['#ecca78', '#d2a54e'], size: .05, life: .7, spread: 1.4, up: 1.2, grav: 5 }); if (this.tools.cur === 'feed') this.tools.kick = 1 }
+  capacity() { return 7 + this.state.up.can * 3 }
+  fillWater(n) { const s = this.state, q = Math.min(1 - s.stock.water, n); s.stock.water += q; if (s.stock.feed > .15 && s.stock.water > .15) s.filled = true; return q }
+  pourTrough() { const s = this.state; if (s.stock.water > .97) return this.ui.toast('The water trough is full'); if (s.can < .03) { this.sound.no(); return this.ui.toast('The can is empty. Fill it at the well or the river.') } const per = this.capacity() / 11, q = this.fillWater(s.can * per); s.can = Math.max(0, s.can - q / per); this.sound.splash(); this.motes.burst(SPOT.water.d.clone().multiplyScalar(R + heightAt(SPOT.water.d) + .5), 14, { kind: 'dot', color: ['#dff6ff', '#a9dcdc'], size: .05, life: .6, spread: 1.4, up: 1.6, grav: 6 }) }
+  refill() { this.state.can = 1; this.sound.splash(); this.tool('can') }
+  showToy(k) { const o = SPOT.toys[k]; if (!o || o.g.visible) return; o.g.visible = true; if (o.r) addSolid(o.d, o.r) }
+  playToy(k, s) { const o = SPOT.toys[k], near = arc(s.d, this.player.d) < 16; if (k === 'ball') { _a.copy(o.d).sub(s.d); _a.addScaledVector(o.d, -_a.dot(o.d)).normalize(); o.v.copy(_a).multiplyScalar(3.4); if (near) this.sound.boing() } if (k === 'chime') { o.ring = 2; if (near) [1046, 1318, 1568, 1760].forEach((f, i) => this.sound.bell(f, .03, i * .16)) } if (k === 'swing') { o.tip = 3; if (near) this.sound.tone(300, 420, .2, .04, 'triangle') } if (k === 'brush') s.jig = 1; if (near) this.hearts(s, 2) }
+  toys(dt, t) {
+    const B = SPOT.toys.ball, W = SPOT.toys.swing; if (B.g.visible) { _a.copy(B.d).sub(this.player.d); const l = _a.length() * R; if (l < .62 && this.player.h < .6) { _a.addScaledVector(B.d, -_a.dot(B.d)).normalize(); B.v.addScaledVector(_a, 1.2 + this.player.speed * .5); if ((this.kickT || 0) < t) { this.kickT = t + .5; this.sound.boing() } }
+      const sp = B.v.length(); if (sp > .02) { B.v.multiplyScalar(Math.exp(-.9 * dt)).clampLength(0, 7); _b.crossVectors(B.d, B.v).normalize(); B.d.addScaledVector(B.v, dt / R).normalize(); B.v.addScaledVector(B.d, -B.v.dot(B.d)); B.g.quaternion.premultiply(_q.setFromAxisAngle(_b, sp * dt / .3)); const off = arc(B.d, PASTURE.d); if (off > PASTURE.r - .55) { _a.copy(PASTURE.d).sub(B.d).normalize(); B.v.addScaledVector(_a, -1.7 * Math.min(0, B.v.dot(_a))); B.d.addScaledVector(_a, (off - PASTURE.r + .55) / R).normalize() } }
+      B.g.position.copy(B.d).multiplyScalar(R + heightAt(B.d) + .29) }
+    if (W.g.visible) { W.tip = Math.max(0, (W.tip || 0) - dt); W.k = damp(W.k ?? .2, W.tip > 0 ? Math.sin(t * 3.4) * .24 : .2, 6, dt); W.g.userData.plank.rotation.z = W.k }
+    const st = this.state.stock; for (const [n, lo, hi] of [['feed', .22, .47], ['water', .20, .43]]) { const f = SPOT[n].g.userData.fill; f.visible = st[n] > .015; f.position.y = lerp(lo, hi, st[n]) }
+  }
+  sleepNow() { if (this.fade) return; this.fade = 1; this.ui.sleep(true); this.sound.page(); this.after(1.3, () => { const s = this.state; s.day += s.hour > 12 ? 1 : 0; s.hour = 6.4; for (const q of this.flock.friends) { q.food = Math.max(.15, q.food - .3); q.water = Math.max(.15, q.water - .35); q.wool = Math.min(1.6, q.wool + .3); q.age = Math.min(1, q.age + .4); q.state = 'idle' } this.sky.setHour(s.hour); this.after(.7, () => { this.fade = 0; this.ui.sleep(false); this.ui.toast(`Good morning. Day ${s.day}.`, 3000); this.sound.fanfare(4); this.store() }) }) }
+  milling() { const s = this.state; if (s.millDay === s.day) return this.ui.toast('The stones are still working. Come back tomorrow.'); s.millDay = s.day; s.food.hay += 3; s.food.apple += 1; this.sound.fanfare(3); this.ui.toast('<b>3 hay and an apple</b>, ground fresh. The mill makes more every day.', 3600); this.store() }
+  makeEgg() { const k = new Kit(); k.lathe([[0, 0], [.14, .02], [.21, .13], [.2, .26], [.12, .40], [0, .46]], '#f2f5f2', undefined, undefined, 1, 'matte', 28); for (const [a, y, q] of [[.4, .2, .075], [.8, .23, .06], [2.6, .14, .07], [3.0, .18, .055], [4.6, .27, .06], [5.0, .24, .05]]) k.ball(q, '#a9cbe6', [Math.cos(a) * .175, y, Math.sin(a) * .175], [1, .7, 1], 'matte', 12); this.egg = k.build(); this.egg.visible = false; const h = new THREE.Group(); h.add(this.egg); h.applyMatrix4(SPOT.nest.m); this.scene.add(h); this.egg.position.y = .16 }
+  hatch() { const s = this.state, l = SPECIES.filter(x => x.egg); let r = Math.random() * l.reduce((a, b) => a + b.egg, 0), id = l[0].id; const nu = l.filter(x => !s.book[x.id]); for (const x of l) if ((r -= x.egg) <= 0) { id = x.id; break } if (nu.length && Math.random() < .6) id = pick(nu).id; s.egg = null; s.hatched = true
+    const d = SPOT.nest.d.clone().lerp(SPOT.door_barn.d, .35).normalize(), q = this.flock.add(id, d, { friend: true, follow: this.flock.followers.length < 6, age: .15, wool: .5, hearts: 99, love: 80, food: 1, water: 1, y: .4, vy: 3, home: HOME.clone() }); this.motes.burst(SPOT.nest.d.clone().multiplyScalar(R + heightAt(SPOT.nest.d) + 1), 30, { kind: 'star', color: ['#fff2b0', '#cfe4f5', '#fbd3dd'], glow: 1.3, size: .24, life: 1.3, spread: 3, up: 2 }); this.sound.pop(); this.sound.fanfare(5); this.discover(id); this.state.book[id].friend++; this.hearts(q); this.store() }
 
   // ---- looking at things
-  aim(range, cone) { let best = null, m = -9; const C = this.cam.position, D = this.player.dir; for (const s of this.flock.list) { if (!s.rig?.root.visible) continue; this.flock.at(s, s.rig.cy * .8).sub(C); const v = this.flock.at(s, s.rig.cy * .8).sub(C), l = v.length(), dot = v.dot(D) / l, near = l - s.rad; if (near > range) continue; const k = dot + Math.atan2(s.rad, l) * .35 - near * .03; if (dot + Math.atan2(s.rad, l) * .6 > cone && k > m) { m = k; best = s } } return best }
-  spot() { const p = this.player, f = (n, r) => { const d = SPOT[n].d; if (arc(d, p.d) > r) return false; _a.copy(d).sub(p.d); return _a.dot(p.f) > -.004 }; return f('bramble', 3.3) ? 'bramble' : f('bench', 2.4) ? 'bench' : f('press', 2.9) ? 'press' : f('pen', 3.0) ? 'pen' : f('nest', 2.2) ? 'nest' : null }
-  interact() { if (this.at === 'bramble') this.ui.show('shop'); else if (this.at === 'bench') { this.sound.ui(); this.ui.show('bench') } else if (this.at === 'pen') { this.sound.ui(); this.ui.show('pen') } else if (this.at === 'nest' && !this.state.egg && this.state.eggs) { this.state.eggs--; this.state.egg = { t: 28 }; this.sound.pop() } else if (!this.at && this.look?.friend) this.toggleFollow(this.look) }
-  click() { const s = this.look, t = this.tools; if (t.cur === 'shears' && t.snip <= 0 && t.swap > .6) { t.snip = 1; this.sound.snip(); if (s) this.after(.12, () => this.snip(s)) } if (t.cur === 'feed') this.giveFood(s) }
-  snip(s) { const n = this.flock.shear(s, Math.min(3 + this.state.up.shears * 1.5, this.room())); if (n < .05) { if (this.room() < .1) this.full(); return } this.addWool(s, n, 1.5); this.sound.pluck(3); s.squash = .16; this.spray(s, 5 + n, .16); if (Math.random() < .3) this.sound.baa(1) }
-  room() { return bagSize(this.state.up.bag) - bagCount(this.state) }
-  full() { if ((this.fullT || 0) > this.t) return; this.fullT = this.t + 3; this.sound.no(); this.ui.toast('Your bag is full. The Wool Press is by the barn.', 2400) }
-  spray(s, n, size) { for (let i = 0; i < n; i++) { const from = this.flock.at(s, s.rig.cy).add(_b.set(Math.random() - .5, Math.random() - .5, Math.random() - .5).multiplyScalar(s.rad * 1.7)); this.puffs.fly(from, () => this.tools.cur === 'vac' ? this.tools.nozzleAt(_b) : _b.copy(this.cam.position).addScaledVector(this.player.dir, .4).addScaledVector(this.player.d, -.4), this.woolColor(s), size * (.6 + Math.random() * .7), .32 + Math.random() * .22, .25) } }
-  giveFood(s) { const F = this.state.food; if (!s) return; if (!F[this.food]) { const o = Object.keys(F).find(k => F[k] > 0); if (o) this.food = o; else { this.sound.no(); this.ui.toast('Out of food. Bramble sells more at the striped stall.'); return } } F[this.food]--; this.tools.kick = 1; const r = this.flock.feed(s, FOOD[this.food].hearts); this.sound.hit(1800, .08, .14); this.sound.hit(1500, .08, .12, .16); this.hearts(s, r === 'friend' ? 16 : 4); s.love = 1.2; s.jig = .6; this.discover(s.id)
-    if (r === 'friend') { this.state.book[s.id].friend++; if (this.flock.friends.length > this.maxFlock) { s.friend = s.follow = false; this.ui.toast('Your flock is full. Set someone free to make room.') } else { if (this.flock.followers.length > 6) s.follow = false; this.sound.fanfare(4); this.ui.toast(`<b>${s.name}</b> the ${s.sp.name} is your friend now`, 3600) } this.store() } else this.sound.baa(1.05) }
-  onNudge(s) { if ((s.nT || 0) > this.t) return; s.nT = this.t + 1.4; this.sound.baa(s.age < 1 ? .6 : 1 / (.85 + s.wool * .2)); if (s.wool > 1) this.sound.boing() }
-
-  vacuum(dt, dir) {
-    const up = this.state.up, range = 2.5 + up.radius * .55, cone = .86 - up.radius * .045, power = (7 + up.power * 4) * (this.flock.has('thunder') ? 1.4 : 1), C = this.cam.position, D = this.player.dir; let hit = 0
-    for (const s of this.flock.list) { if (!s.rig?.root.visible || s.pen) continue; const v = this.flock.at(s, s.rig.cy).sub(C), l = v.length(), near = l - s.rad; if (near > range || v.dot(D) / l + Math.atan2(s.rad, l) * .45 < cone) continue; const fall = 1 - clamp(near / range) * .6
-      if (dir < 0) { _a.copy(s.d).sub(this.player.d); _a.addScaledVector(s.d, -_a.dot(s.d)).normalize(); s.v.addScaledVector(_a, dt * 13 * fall); if (s.y <= 0 && Math.random() < dt * 7) { s.y = .01; s.vy = 1.6 + s.wool } s.jig = .7; s.state = 'idle'; s.t = 1; continue }
-      if (this.room() < .05) { this.full(); break } const n = this.flock.shear(s, Math.min(power * fall * dt, this.room())); if (n <= 0) continue; hit += n; s.v.multiplyScalar(Math.exp(-7 * dt)); s.state = 'idle'; s.t = Math.max(s.t, .7); this.addWool(s, n); s.pf = (s.pf || 0) + n * 1.9; if (s.pf > 1) { this.spray(s, Math.floor(s.pf), .12); s.pf %= 1; this.sound.pluck(Math.floor(bagCount(this.state) / 8)) } }
-    if (dir > 0 && Math.random() < dt * 26) { const n = this.tools.nozzleAt(new V3()), p = n.clone().addScaledVector(D, .6 + Math.random() * range * .8).add(_b.set(Math.random() - .5, Math.random() - .5, Math.random() - .5).multiplyScalar(.9)); this.motes.emit(p, { kind: 'dot', size: .022, life: .26, color: '#ffffff', alpha: .7, vel: n.sub(p).multiplyScalar(3.4) }) }
-    if (dir < 0 && Math.random() < dt * 30) { const n = this.tools.nozzleAt(new V3()); this.motes.emit(n, { kind: 'smoke', size: .14, life: .55, color: '#ffffff', alpha: .35, grow: 3, vel: D.clone().multiplyScalar(5.5).add(_b.set(Math.random() - .5, Math.random() - .5, Math.random() - .5)) }) }
-    return hit
+  aim(range, cone) { let best = null, m = -9; const C = this.cam.position, D = this.player.dir; for (const s of this.flock.list) { if (!s.rig?.root.visible) continue; const v = this.flock.at(s, s.rig.cy * .8).sub(C), l = v.length(), dot = v.dot(D) / l, near = l - s.rad; if (near > range) continue; const k = dot + Math.atan2(s.rad, l) * .35 - near * .03; if (dot + Math.atan2(s.rad, l) * .6 > cone && k > m) { m = k; best = s } } return best }
+  /** the usable thing in front of you, if any: nearest by angle within its reach */
+  spot() {
+    const p = this.player, C = this.cam.position, D = p.dir; let best = null, m = -9
+    for (const [n, r, h] of [['bramble', 3.4, 1.3], ['spin', 3.0, 1.2], ['bench', 2.3, .9], ['bed', 2.1, .6], ['nest', 2.0, .4], ['well', 2.4, .7], ['feed', 2.3, .5], ['water', 2.3, .5], ['gate', 2.5, .8], ['door_barn', 2.7, 1.3], ['door_mill', 2.5, 1.3], ['mill', 2.3, 1.0]]) {
+      const d = SPOT[n].d, l = arc(d, p.d); if (l > r) continue; if (n === 'mill' && !DOORS.mill.open) continue; const base = n === 'nest' || n === 'bed' || n === 'bench' ? standHeight(d) : heightAt(d), v = _a.copy(d).multiplyScalar(R + base + h).sub(C), q = v.dot(D) / v.length(); if (q < (l < .9 ? .1 : .62)) continue
+      const k = q - l * .06 - (n.startsWith('door') ? .12 : 0); if (k > m) { m = k; best = n } }
+    if (!best && riverSD(p.d.x, p.d.y, p.d.z) < 1.5 && !bridgeAt(p.d) && this.state.can < .9 && this.tools.cur === 'can') best = 'river'; return best
   }
-  homeDir() { const p = this.player; if (this.mode === 'title' || arc(p.d, HOME) < 14) return null; _a.copy(HOME).addScaledVector(p.d, -HOME.dot(p.d)).normalize(); return Math.round(Math.atan2(_b.crossVectors(p.f, p.d).dot(_a), p.f.dot(_a)) * 180 / Math.PI) }
+  interact() {
+    const s = this.state, a = this.at; if (this.look?.friend) { this.petting = this.look; this.petT = 0; return }
+    if (a === 'bramble') { if (!s.key && seen(s) >= 4) { s.key = true; this.sound.unlock(); this.store(); return this.ui.show('shop', 'Four kinds of sheep already? Then you should have this. The key to the old mill, over the hill past my stall.') } this.ui.show('shop') }
+    else if (a === 'bench') { this.sound.ui(); this.ui.show('bench') } else if (a === 'gate') this.useDoor('gate'); else if (a === 'door_barn') this.useDoor('barn'); else if (a === 'door_mill') this.useDoor('mill'); else if (a === 'mill') this.milling()
+    else if (a === 'feed') this.fillFeed(); else if (a === 'water') this.pourTrough(); else if (a === 'well' || a === 'river') this.refill()
+    else if (a === 'bed') { if (s.hour > 17.5 || s.hour < 5.5) this.sleepNow(); else this.ui.toast('Not tired yet. The bed will be here when the sun goes down.') }
+    else if (a === 'nest' && !s.egg && s.eggs) { s.eggs--; s.egg = { t: 28 }; this.sound.pop() } else if (a === 'spin') this.spinFrom = bagCount(s)
+  }
+  click() { if (this.tools.cur === 'feed' && this.look) this.giveFood(this.look); else if (this.tools.cur === 'feed' && this.at === 'feed') this.fillFeed() }
+  room() { return bagSize(this.state.up.bag) - bagCount(this.state) }
+  full() { if ((this.fullT || 0) > this.t) return; this.fullT = this.t + 3; this.sound.no(); this.ui.toast('Your bag is full. Take it to the spinning wheel by the barn.', 2400) }
+  spray(s, n, size) { for (let i = 0; i < n; i++) this.puffs.fly(this.flock.at(s, s.rig.cy).add(rnd(_b, s.rad * 1.7)), () => this.tools.nozzleAt(_b), this.woolColor(s), size * (.6 + Math.random() * .7), .32 + Math.random() * .22, .25) }
+  vacuum(dt) {
+    const up = this.state.up, range = 2.5 + up.radius * .55, cone = .86 - up.radius * .045, power = (7 + up.power * 4) * (this.flock.has('thunder') ? 1.4 : 1), C = this.cam.position, D = this.player.dir
+    for (const s of this.flock.list) { if (!s.rig?.root.visible) continue; const v = this.flock.at(s, s.rig.cy).sub(C), l = v.length(), near = l - s.rad; if (near > range || v.dot(D) / l + Math.atan2(s.rad, l) * .45 < cone) continue
+      if (this.room() < .05) { this.full(); break } const n = this.flock.shear(s, Math.min(power * (1 - clamp(near / range) * .6) * dt, this.room())); if (n <= 0) continue; s.v.multiplyScalar(Math.exp(-7 * dt)); s.state = 'idle'; s.t = Math.max(s.t, .7); this.addWool(s, n); s.pf = (s.pf || 0) + n * 1.9; if (s.pf > 1) { this.spray(s, Math.floor(s.pf), .12); s.pf %= 1; this.sound.pluck(Math.floor(bagCount(this.state) / 8)) } }
+    if (Math.random() < dt * 26) { const n = this.tools.nozzleAt(new V3()), p = n.clone().addScaledVector(D, .6 + Math.random() * range * .8).add(rnd(_b, .9)); this.motes.emit(p, { kind: 'dot', size: .02, life: .26, color: '#fffaf0', alpha: .6, vel: n.sub(p).multiplyScalar(3.4) }) }
+  }
+  /** water makes grass spring back, flowers come up, sheep happy and troughs full */
+  water(dt) {
+    const s = this.state, p = this.player; if (s.can <= 0) { if ((this.dryT || 0) < this.t) { this.dryT = this.t + 3; this.sound.no(); this.ui.toast('The can is empty. Fill it at the well or the river.') } return 0 }
+    s.can = Math.max(0, s.can - dt / this.capacity()); const reach = clamp(1.9 + p.pitch * 1.6, .9, 2.6), d = p.d.clone().addScaledVector(p.f, reach / R).normalize(), from = this.tools.rose.getWorldPosition(new V3()), to = d.clone().multiplyScalar(R + standHeight(d)), v = to.clone().sub(from)
+    for (let i = dt * 90 + Math.random(); i > 1; i--) { const T = .42, vel = v.clone().add(rnd(_b, .55)).multiplyScalar(1 / T).addScaledVector(d, 3 * T); this.motes.emit(from, { kind: 'dot', size: .026, life: T, color: Math.random() < .5 ? '#d8f1f2' : '#a8dbe0', alpha: .85, vel, grav: 6 }) }
+    if (Math.random() < dt * 12) this.motes.burst(to, 2, { kind: 'dot', color: '#dff6ff', size: .03, life: .3, spread: 1.2, up: 1, grav: 6 })
+    paintGrass(d, 1.15, 1, dt * 1.4); if (Math.random() < dt * 2.4 && this.garden.sprout(offset(d, (Math.random() - .5) * 1.5, (Math.random() - .5) * 1.5)) && Math.random() < .5) this.sound.pop(); if (arc(d, SPOT.water.d) < 1.1) this.fillWater(dt * .16)
+    const q = this.look; if (q) { q.water = 1; q.glad = .6; if (q.friend && (q.showerT || -99) + 40 < this.t) { q.showerT = this.t; this.flock.cheer(q, 6); this.hearts(q, 3) } } return 1
+  }
+  nearPasture() { return arc(this.player.d, PASTURE.d) < PASTURE.r + 7 }
+  homeDir() { const p = this.player; if (this.mode === 'title' || arc(p.d, HOME) < 22) return null; _a.copy(HOME).addScaledVector(p.d, -HOME.dot(p.d)).normalize(); return Math.round(Math.atan2(_b.crossVectors(p.f, p.d).dot(_a), p.f.dot(_a)) * 180 / Math.PI) }
 
   // ---- frame
   loop() {
@@ -143,42 +199,50 @@ export class Game {
     if (raw < .5 && this.mode === 'play') { this.fpsT += raw; this.fpsN++; if (this.fpsT > 2.5) { const f = this.fpsN / this.fpsT; this.fpsT = this.fpsN = 0; const s = f < 38 ? Math.max(.78, this.scale * .92) : f > 57 && this.scale < 1 ? Math.min(1, this.scale * 1.07) : this.scale; if (Math.abs(s - this.scale) > .02 && !(s > this.scale && this.floor > this.t)) { if (s < this.scale) this.floor = this.t + 45; this.scale = s; this.resize() } } }
   }
   step(dt) {
-    this.t += dt; const t = U.uTime.value = this.t, p = this.player, ui = this.ui, play = this.mode === 'play' && !ui.isOpen
-    if (this.mode === 'title') { const a = t * .055 + .6; this.cam.position.set(Math.sin(a) * 62, 66, Math.cos(a) * 62); this.cam.up.set(0, 1, 0); this.cam.lookAt(0, 45, 0); this.cam.updateMatrixWorld(); if (this.cam.fov !== 40) { this.cam.fov = 40; this.cam.updateProjectionMatrix() } }
-    else { p.update(dt, play)
-      if (this.mode === 'fly') { this.flyT += dt / 3.4; const k = clamp(this.flyT), e = k * k * k * (k * (k * 6 - 15) + 10), q = this.cam.quaternion.clone(), to = this.cam.position.clone(), l = lerp(this.flyFrom.p.length(), to.length(), e); this.cam.position.lerpVectors(this.flyFrom.p, to, Math.min(1, e * 1.0)).setLength(Math.max(l, to.length())); this.cam.quaternion.slerpQuaternions(this.flyFrom.q, q, e ** 1.4); this.cam.fov = lerp(40, 68, e); this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld(); if (e > .6 && this.sky.wide) this.sky.shadows(false); if (k >= 1) { this.mode = 'play'; this.tools.root.visible = true; this.tools.swap = 0; if (!this.state.met) ui.toast('Welcome to Fleecewick. Those fluffballs need a trim.', 4200) } } }
+    this.t += dt; const t = U.uTime.value = this.t, p = this.player, ui = this.ui, s = this.state, play = this.mode === 'play' && !ui.isOpen && !this.fade
+    if (this.mode === 'title') { const a = t * .045 + .6; this.cam.position.set(Math.sin(a) * 66, 71, Math.cos(a) * 66); this.cam.up.set(0, 1, 0); this.cam.lookAt(0, 49, 0); this.cam.updateMatrixWorld(); if (this.cam.fov !== 40) { this.cam.fov = 40; this.cam.updateProjectionMatrix() } }
+    else { p.crowd = 0; p.update(dt, play)
+      if (this.mode === 'fly') { this.flyT += dt / 3.4; const k = clamp(this.flyT), e = k * k * k * (k * (k * 6 - 15) + 10), q = this.cam.quaternion.clone(), to = this.cam.position.clone(), l = lerp(this.flyFrom.p.length(), to.length(), e); this.cam.position.lerpVectors(this.flyFrom.p, to, e).setLength(Math.max(l, to.length())); this.cam.quaternion.slerpQuaternions(this.flyFrom.q, q, e ** 1.4); this.cam.fov = lerp(40, 68, e); this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld(); if (e > .6 && this.sky.wide) this.sky.shadows(false); if (k >= 1) { this.mode = 'play'; this.tools.root.visible = true; this.tools.swap = 0; if (!s.met) ui.toast('Welcome to Home Meadow', 3600) } } }
+    // the day goes by, except in menus
+    if (play && !this.frozen) { const h = s.hour + dt * (s.hour > 5.5 && s.hour < 20.5 ? DAY : NIGHT); if (h >= 24) s.day++; s.hour = h % 24 } this.sky.setHour(s.hour); if (this.sky.phase !== this.sound.phase) this.sound.music(this.sky.phase)
     const pos = p.pos; U.uPlayer.value.copy(this.mode === 'title' ? _a.set(0, 999, 0) : pos); this.sky.update(dt, this.mode === 'title' ? this.cam.position : pos); U.uWind.value = .75 + .35 * Math.sin(t * .31) * Math.sin(t * .17 + 2)
     // tools and targets
-    this.at = play ? this.spot() : null; const reach = this.tools.cur === 'vac' ? 2.5 + this.state.up.radius * .55 : 2.3; this.look = play ? this.aim(reach, .93) : null
-    if (this.look && this.tools.cur === 'feed' && !this.look.follow && this.look.state !== 'sleep') { this.look.state = 'idle'; this.look.t = Math.max(this.look.t, .6) }
-    let vac = 0; if (play && this.tools.cur === 'vac' && this.tools.swap > .7) { if (this.lmb) vac = 1; else if (this.rmb) vac = -1; if (vac) this.vacuum(dt, vac) } this.vacS = damp(this.vacS || 0, vac, 9, dt)
-    this.tools.update(dt, t, p, { fire: vac, fill: clamp(bagCount(this.state) / bagSize(this.state.up.bag)), food: this.food, dx: this.dx, dy: this.dy }); this.dx = this.dy = 0
-    this.flock.update(dt, t); this.home.userData.update(dt, t, pos); this.critters.update(dt, p, SPOT.fire, b => this.sound.pop()); this.planet.userData.update(dt, this.mode === 'title' ? this.cam.position : pos)
+    const cur = this.tools.cur; this.look = play ? this.aim(cur === 'vac' ? 2.5 + s.up.radius * .55 : 2.3, .93) : null; this.at = play ? this.spot() : null; if (this.at && this.look && (!this.look.friend || arc(this.look.d, p.d) - this.look.rad < arc(SPOT[this.at]?.d || this.look.d, p.d) - .5)) this.at = null
+    this.luring = play && cur === 'feed' && !!this.anyFood(); if (this.look && cur === 'feed' && !this.look.follow && this.look.state !== 'sleep') { this.look.state = 'idle'; this.look.t = Math.max(this.look.t, .6) }
+    let fire = 0, pour = 0; if (play && this.lmb && this.tools.swap > .7) { if (cur === 'vac') { fire = 1; this.vacuum(dt) } else if (cur === 'can') fire = pour = this.water(dt) } this.vacS = damp(this.vacS || 0, cur === 'vac' ? fire : 0, 9, dt)
+    if (this.petting) { const q = this.petting; if (q !== this.look) this.petting = null; else if ((this.petT += dt) > .42) { this.petting = null; this.toggleFollow(q) } }
+    this.tools.update(dt, t, p, { fire, fill: clamp(bagCount(s) / bagSize(s.up.bag)), food: this.food, dx: this.dx, dy: this.dy }); if (cur === 'feed') this.tools.foods[this.food].visible = s.food[this.food] > 0; this.dx = this.dy = 0
+    const spinning = this.at === 'spin' && p.keys.KeyE && bagCount(s) > .05; if (spinning) { this.spinFrom ||= bagCount(s); this.windYarn(dt) } this.spin = damp(this.spin, spinning ? 1 : 0, spinning ? 5 : 1.5, dt); { const G = SPOT.spin.g.userData; G.wheel.rotation.z -= this.spin * 7 * dt; G.yarn.rotation.z += this.spin * 9 * dt; G.yarn.scale.setScalar(.45 + clamp(this.wound / 6) * .6) }
+    this.flock.update(dt, t); if (p.crowd) p.v.multiplyScalar(Math.exp(-p.crowd * 9 * dt)); this.toys(dt, t); this.garden.update(dt); this.home.userData.update(dt, t, pos); this.critters.update(dt, p, SPOT.fire, () => this.sound.pop())
+    // friends stay behind when you shut the gate on them
+    if (!DOORS.gate.open && arc(p.d, PASTURE.d) > PASTURE.r + .3) for (const q of this.flock.followers) if (this.flock.inPasture(q)) { q.follow = false; q.state = 'idle'; q.t = 1; s.penned = true }
     for (const q of this.tickers) q.t -= dt; const due = this.tickers.filter(q => q.t <= 0); this.tickers = this.tickers.filter(q => q.t > 0); due.forEach(q => q.fn())
-    // press
-    const P = this.press, G = SPOT.press.g.userData; const at = this.at === 'press' && p.keys.KeyE && bagCount(this.state) > 0; this.hold = at ? this.hold + dt / 1.1 : 0; if (at) { P.spin = 9; if (Math.random() < dt * 24) { const ids = Object.keys(this.state.bag), id = pick(ids); this.puffs.fly(this.tools.nozzleAt(new V3()), this.hopper(), BY[id].sp?.c[0] || BY[id].c[0], .11, .5, 1); if (Math.random() < .4) this.sound.pluck(2) } if (this.hold >= 1) { this.hold = 0; this.sell() } }
-    P.spin = damp(P.spin, 0, 1.6, dt); G.wheel.rotation.z -= P.spin * dt; P.kick = damp(P.kick, 0, 5, dt); G.cannon.scale.set(1 + P.kick * .14, 1 - P.kick * .22, 1 + P.kick * .14); G.pad.scale.y = 1 + Math.sin(t * 2.4) * .05
-    if (P.ball) { const b = P.ball; b.t += dt; b.v.addScaledVector(_a.copy(b.p).normalize(), -9 * dt); b.p.addScaledVector(b.v, dt); this.bale.visible = true; this.bale.position.copy(b.p); this.bale.rotation.set(b.t * 5, b.t * 3, 0); this.bale.scale.setScalar(Math.max(.05, 1.2 - b.t * .32)); if (Math.random() < dt * 50) this.motes.emit(b.p, { kind: 'smoke', size: .3, life: .8, color: '#fff', alpha: .5, grow: 1 }); if (b.t > 2.1) { this.motes.burst(b.p, 8, { kind: 'star', color: '#fff6c0', glow: 2, size: 1.1, life: .7, spread: 2 }); P.ball = null; this.bale.visible = false } }
-    // nest and pen
-    const E = this.state.egg; this.egg.visible = !!E; if (E) { E.t -= dt; const w = clamp(1 - E.t / 28); this.egg.rotation.z = Math.sin(t * (4 + w * 16)) * .16 * w * (Math.sin(t * 1.7) > -.2 ? 1 : .1); if (E.t <= 0) this.hatch() }
-    if (this.breeding) { const b = this.breeding; b.t -= dt; if (Math.random() < dt * 5) this.motes.emit(offset(SPOT.pen.d, (Math.random() - .5) * 1.4, (Math.random() - .5) * 1).multiplyScalar(R + 1.6), { kind: 'heart', color: Math.random() < .5 ? '#ff5f8a' : '#ffa3bf', size: .2, life: 1.8, vel: SPOT.pen.d.clone().multiplyScalar(.7), wob: .3 }); if (b.t <= 0) this.born() }
+    const E = s.egg; this.egg.visible = !!E; if (E) { E.t -= dt; const w = clamp(1 - E.t / 28); this.egg.rotation.z = Math.sin(t * (4 + w * 16)) * .16 * w * (Math.sin(t * 1.7) > -.2 ? 1 : .1); if (E.t <= 0) this.hatch() }
     // discovery by looking
-    if (play) for (const s of this.flock.list) { if (this.state.book[s.id] || !s.rig?.root.visible) continue; const v = this.flock.at(s, .7).sub(this.cam.position), l = v.length(); if (l < 9.5 && v.dot(p.dir) / l > .86) { this.gaze[s.uid] = (this.gaze[s.uid] || 0) + dt; if (this.gaze[s.uid] > .45) { this.discover(s.id); break } } }
+    if (play) for (const q of this.flock.list) { if (s.book[q.id] || !q.rig?.root.visible) continue; const v = this.flock.at(q, .7).sub(this.cam.position), l = v.length(); if (l < 9.5 && v.dot(p.dir) / l > .86) { this.gaze[q.uid] = (this.gaze[q.uid] || 0) + dt; if (this.gaze[q.uid] > .45) { this.discover(q.id); break } } }
     this.region = regionAt(p.d); this.sceneT = (this.sceneT || 0) - dt; if (this.sceneT < 0) { this.sceneT = .35; const v = this.mode === 'title' ? _a.copy(this.cam.position).normalize() : p.d; this.flora.userData.update(v, this.mode !== 'play'); T.regrow(1) }
     this.saveT = (this.saveT || 0) + dt; if (this.saveT > 12 && this.mode === 'play') { this.saveT = 0; this.store() }
     // sound world
-    const rv = clamp(1 - Math.max(0, riverSD(p.d.x, p.d.y, p.d.z)) / 9); this.sound.update(dt, { river: this.mode === 'title' ? 0 : rv, fire: this.mode === 'title' ? 0 : clamp(1 - arc(p.d, SPOT.fire.d) / 7), vac: this.vacS, height: clamp(p.gh / 4) })
-    if (p.step) this.sound.step(bridgeAt(p.d) ? 'wood' : terrain(p.d.x, p.d.y, p.d.z).dirt < .1 ? 'dirt' : 'grass'); if (p.jumped) { p.jumped = false; this.sound.jump() } if (p.landed) { p.landed = false; this.sound.land() }
-    if (this.mode === 'play' && (this.baaT = (this.baaT ?? 3) - dt) < 0) { this.baaT = 4 + Math.random() * 7; const l = this.flock.list.filter(s => s.rig?.root.visible && s.state !== 'sleep'); if (l.length) { const s = pick(l); this.sound.baa(s.age < 1 ? .6 : 1, arc(s.d, p.d)) } }
+    const rv = clamp(1 - Math.max(0, riverSD(p.d.x, p.d.y, p.d.z)) / 9), on = this.mode !== 'title'; this.sound.update(dt, { river: on ? rv : 0, fire: on ? clamp(1 - arc(p.d, SPOT.fire.d) / 7) : 0, vac: this.vacS, pour, spin: this.spin, height: clamp(p.gh / 4), night: on ? U.uNight.value : 0 })
+    if (p.step) this.sound.step(bridgeAt(p.d) || T.floorAt(p.d) !== null && T.floorAt(p.d) !== undefined ? 'wood' : terrain(p.d.x, p.d.y, p.d.z).dirt < .1 ? 'dirt' : 'grass'); if (p.jumped) { p.jumped = false; this.sound.jump() } if (p.landed) { p.landed = false; this.sound.land() }
+    if (this.mode === 'play' && (this.baaT = (this.baaT ?? 3) - dt) < 0) { this.baaT = (4 + Math.random() * 7) * (1 + U.uNight.value * 2); const l = this.flock.list.filter(q => q.rig?.root.visible && q.state !== 'sleep'); if (l.length) { const q = pick(l); this.sound.baa(q.age < 1 ? .6 : 1, arc(q.d, p.d)) } }
     this.motes.update(dt); this.puffs.update(dt)
     if (this.mode === 'play') { ui.tick(dt); this.hints() }
-    const u = this.post.grade.uniforms; u.uExp.value = this.sky.now.exposure; this.post.bloom.strength = this.sky.now.bloom; u.uBlur.value = damp(u.uBlur.value, ui.isOpen ? 1 : 0, 10, dt)
+    const u = this.post.grade.uniforms; u.uBlur.value = damp(u.uBlur.value, ui.isOpen ? 1 : 0, 10, dt)
   }
   hints() {
-    const ui = this.ui, s = this.look, b = this.state, n = bagCount(b); if (ui.isOpen) { ui.hint('', ''); ui.sheep(null); return } ui.sheep(this.at ? null : s)
-    if (this.at === 'bramble') ui.hint('E', 'Talk to Bramble'); else if (this.at === 'bench') ui.hint('E', 'Open the workbench'); else if (this.at === 'press') ui.hint(n > .5 ? 'E' : '', n > .5 ? `Hold to press the wool  +${Math.round(bagWorth(b) * (this.flock.has('frosty') ? 1.2 : 1))}` : 'Bring wool here to sell it, or bounce a fluffy sheep onto the red pad', this.hold); else if (this.at === 'pen') ui.hint('E', 'Pair two friends'); else if (this.at === 'nest') ui.hint(!b.egg && b.eggs ? 'E' : '', b.egg ? `Hatching in ${Math.ceil(b.egg.t)}` : b.eggs ? 'Tuck in the Cloud Egg' : 'A cosy nest. Bramble sells Cloud Eggs.')
-    else if (s && this.tools.cur === 'feed') ui.hint('Click', `Feed ${FOOD[this.food].name}`); else if (s?.friend) ui.hint('E', s.follow ? 'Stay here' : 'Follow me'); else if (s && s.wool < .1) ui.hint('', 'Freshly shorn. Give it a minute.')
-    else if (!this.locked && !this.test && !this.drag) ui.hint('Click', this.noLock ? 'Hold and drag to look around' : 'Click to look around'); else ui.hint('', this.t < 40 && b.step < 2 ? 'WASD to walk, mouse to look.  Shift hurry  Space jump  Q swap tool' : '')
+    const ui = this.ui, q = this.look, s = this.state, n = bagCount(s), a = this.at, cur = this.tools.cur, h = (...l) => ui.hint(l); if (ui.isOpen || this.fade) { h(); ui.sheep(null); return } ui.sheep(a ? null : q)
+    const food = this.anyFood(), k = this.food
+    if (a === 'bramble') return h(['E', n + yarnCount(s) > .5 ? 'Sell to Bramble, or buy food and toys' : 'Talk to Bramble'])
+    if (a === 'spin') return h(n > .05 ? ['E', 'Hold to spin your wool into yarn', this.spin] : ['', yarnCount(s) > .5 ? 'All spun. Bramble buys yarn at the striped stall.' : 'Bring wool here. Yarn sells for twice as much.'])
+    if (a === 'bench') return h(['E', 'Open the workbench']); if (a === 'gate') return h(['E', DOORS.gate.open ? 'Shut the gate' : 'Open the gate']); if (a === 'door_barn') return h(['E', DOORS.barn.open ? 'Close the barn' : 'Open the barn'])
+    if (a === 'door_mill') return h(['E', DOORS.mill.locked ? (s.key ? 'Unlock the mill' : 'Try the door') : DOORS.mill.open ? 'Close the door' : 'Open the door']); if (a === 'mill') return h(s.millDay === s.day ? ['', 'The stones are grinding tomorrow’s feed'] : ['E', 'Collect today’s feed'])
+    if (a === 'feed') return h(s.stock.feed > .97 ? ['', 'The hay trough is full'] : food ? ['E', `Add ${FOOD[k].name} to the trough`] : ['', 'Hay trough. Bramble sells hay.']); if (a === 'water') return h(s.stock.water > .97 ? ['', 'The water trough is full'] : s.can > .03 ? ['E', 'Pour water in'] : ['', 'Fill your can at the well or the river first'])
+    if (a === 'well' || a === 'river') return h(s.can > .97 ? ['', 'Your can is full'] : ['E', 'Fill the watering can']); if (a === 'bed') return h(s.hour > 17.5 || s.hour < 5.5 ? ['E', 'Sleep until morning'] : ['', 'Your bed. Sleep here after sundown.'])
+    if (a === 'nest') return h(!s.egg && s.eggs ? ['E', 'Tuck in the Cloud Egg'] : ['', s.egg ? `Hatching in ${Math.ceil(s.egg.t)}` : 'A warm nest. Bramble sells Cloud Eggs.'])
+    if (q && cur === 'feed' && food) return q.friend ? h(['Click', `Feed ${FOOD[k].name}`], ['E', 'Pet']) : h(['Click', `Feed ${FOOD[k].name}`]); if (q?.friend) return h(['E', 'Pet'], ['Hold E', q.follow ? 'Stay here' : 'Come along'])
+    if (q && cur === 'vac' && q.wool < .1) return h(['', 'All tidy. The wool grows back.'])
+    if (!this.locked && !this.test && !this.drag) return h(['Click', this.noLock ? 'Hold and drag to look around' : 'Look around']); h(this.t < 45 && s.step < 2 ? ['', 'WASD to walk, mouse to look, Shift to hurry, Space to jump'] : ['', ''])
   }
   render() { this.r.info.reset(); this.odd = !this.odd; this.r.shadowMap.autoUpdate = false; if (this.odd || this.mode !== 'play' || this.test) this.r.shadowMap.needsUpdate = true; if (this.mode !== 'title') this.grass.userData.update(this.cam); this.grass.visible = this.mode !== 'title'; this.post.render() }
 }

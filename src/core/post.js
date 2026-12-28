@@ -24,25 +24,25 @@ export function makePost(renderer, scene, camera, { samples = 4, ao = true } = {
       vec3 p=pos(v,z); vec2 e=uPx; float zl=lz(v-vec2(e.x,0.)),zr=lz(v+vec2(e.x,0.)),zd=lz(v-vec2(0.,e.y)),zu=lz(v+vec2(0.,e.y));
       vec3 dx=abs(zl-z)<abs(zr-z)?p-pos(v-vec2(e.x,0.),zl):pos(v+vec2(e.x,0.),zr)-p, dy=abs(zd-z)<abs(zu-z)?p-pos(v-vec2(0.,e.y),zd):pos(v+vec2(0.,e.y),zu)-p;
       vec3 n=normalize(cross(dy,dx)); if(n.z>0.) n=-n;
-      float R=.55, sr=min(R/(z*uP.y)*.5,.16); float a=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2831853, oc=0.;
+      float R=.85, sr=min(R/(z*uP.y)*.5,.16); float a=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2831853, oc=0.;
       for(int i=0;i<8;i++){ float k=(float(i)+.5)/8.; float t=a+float(i)*2.3999632; vec2 u=v+vec2(cos(t)*uP.y/uP.x,sin(t))*sr*k; float s=lz(u); vec3 d=pos(u,s)-p; float l=dot(d,d); float r=max(0.,dot(d,n)-.012*z*.35-.01); oc+=r*r/(l+.004)*smoothstep(R*R,R*R*.12,l); }
-      o=vec4(clamp(1.-oc/8.*3.4,0.,1.)*1.,min(z,60.)/60.,0.,1.); }`)
+      o=vec4(clamp(1.-oc/8.*3.9,0.,1.)*1.,min(z,60.)/60.,0.,1.); }`)
   const blurMat = pass({ tA: { value: null }, uD: { value: new THREE.Vector2() } }, /* glsl */`uniform sampler2D tA; uniform vec2 uD;
     void main(){ vec2 c=textureLod(tA,v,0.).rg; float s=c.r,w=1.; for(int i=-3;i<=3;i++){ if(i==0) continue; vec2 q=textureLod(tA,v+uD*float(i),0.).rg; float k=exp(-float(i*i)*.12)*max(0.,1.-abs(q.g-c.g)*60./(.12+c.g*2.4)); s+=q.r*k; w+=k; } o=vec4(s/w,c.g,0.,1.); }`)
   const down = pass({ t: { value: null }, uPx: { value: new THREE.Vector2() }, uCut: { value: 0 } }, /* glsl */`uniform sampler2D t; uniform vec2 uPx; uniform float uCut; vec3 g(vec2 q){ return min(textureLod(t,q,0.).rgb,vec3(24.)); }
     void main(){ vec3 c=g(v)*4.+g(v+uPx*vec2(1.,1.))+g(v+uPx*vec2(-1.,1.))+g(v+uPx*vec2(1.,-1.))+g(v-uPx); c/=8.; if(uCut>0.){ float l=max(c.r,max(c.g,c.b)); c*=max(0.,l-uCut)/max(l,.001); } o=vec4(c,1.); }`)
   const up = pass({ t: { value: null }, b: { value: null }, uPx: { value: new THREE.Vector2() } }, /* glsl */`uniform sampler2D t,b; uniform vec2 uPx;
     void main(){ vec3 c=vec3(0.); c+=textureLod(t,v+uPx*vec2(-2.,0.),0.).rgb+textureLod(t,v+uPx*vec2(2.,0.),0.).rgb+textureLod(t,v+uPx*vec2(0.,2.),0.).rgb+textureLod(t,v+uPx*vec2(0.,-2.),0.).rgb; c+=2.*(textureLod(t,v+uPx,0.).rgb+textureLod(t,v-uPx,0.).rgb+textureLod(t,v+uPx*vec2(1.,-1.),0.).rgb+textureLod(t,v+uPx*vec2(-1.,1.),0.).rgb); o=vec4(c/12.*.85+textureLod(b,v,0.).rgb,1.); }`)
-  const grade = pass({ tC: { value: null }, tA: { value: null }, tB: { value: null }, uExp: { value: 1 }, uSat: { value: 1.08 }, uBlur: { value: 0 }, uAspect: { value: 1.7 }, uBloom: { value: .1 }, uAO: { value: 1 } }, /* glsl */`
+  const grade = pass({ tC: { value: null }, tA: { value: null }, tB: { value: null }, uExp: { value: 1 }, uSat: { value: 1.04 }, uBlur: { value: 0 }, uAspect: { value: 1.7 }, uBloom: { value: .1 }, uAO: { value: 1 } }, /* glsl */`
     uniform sampler2D tC,tA,tB; uniform float uExp,uSat,uBlur,uAspect,uBloom,uAO;
-    vec3 tm(vec3 x){ const float a=2.35,b=.10,c=2.05,d=.55,e=.16; return clamp((x*(a*x+b))/(x*(c*x+d)+e),0.,1.); }
+    vec3 tm(vec3 x){ const float a=.60; vec3 t=(x-a)/(1.-a); return mix(x,a+(1.-a)*(1.-exp(-t)),step(vec3(a),x)); }
     void main(){ vec3 c; if(uBlur>.001){ vec3 s=vec3(0.); for(int i=0;i<32;i++){ float a=float(i)*2.3999632, r=sqrt(float(i)+.5)/5.66*uBlur*.012; s+=textureLod(tC,v+vec2(cos(a),sin(a)*uAspect)*r,0.).rgb; } c=s/32.; } else c=textureLod(tC,v,0.).rgb;
-      if(uAO>0.){ float a=textureLod(tA,v,0.).r; c*=mix(vec3(1.),mix(vec3(.10,.13,.24),vec3(1.),a),uAO); }   // shade leans cool, never black
+      if(uAO>0.){ float a=textureLod(tA,v,0.).r; c*=mix(vec3(1.),mix(vec3(.38,.33,.50),vec3(1.),a),uAO); }   // shade leans cool, never black
       c+=textureLod(tB,v,0.).rgb*uBloom; c=tm(c*uExp); float l=dot(c,vec3(.2126,.7152,.0722)); c=max(mix(vec3(l),c,uSat),0.);
-      vec2 q=(v-.5)*vec2(1.05,1.); c*=1.-dot(q,q)*.20;
+      vec2 q=(v-.5)*vec2(1.05,1.); c*=1.-dot(q,q)*.13;
       c=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(vec3(.0031308),c)); o=vec4(c,1.); }`)
   // short-range FXAA, then contrast-aware sharpening so a scaled-down picture still looks crisp
-  const fin = pass({ t: { value: null }, uPx: px, uSharp: { value: .35 } }, /* glsl */`uniform sampler2D t; uniform vec2 uPx; uniform float uSharp; vec3 g(vec2 q){ return textureLod(t,q,0.).rgb; } float L(vec3 c){ return dot(c,vec3(.299,.587,.114)); }
+  const fin = pass({ t: { value: null }, uPx: px, uSharp: { value: .22 } }, /* glsl */`uniform sampler2D t; uniform vec2 uPx; uniform float uSharp; vec3 g(vec2 q){ return textureLod(t,q,0.).rgb; } float L(vec3 c){ return dot(c,vec3(.299,.587,.114)); }
     void main(){ vec3 m=g(v), N=g(v+vec2(0.,uPx.y)),Sx=g(v-vec2(0.,uPx.y)),E=g(v+vec2(uPx.x,0.)),W=g(v-vec2(uPx.x,0.)); float lm=L(m),ln=L(N),ls=L(Sx),le=L(E),lw=L(W); float mn=min(lm,min(min(ln,ls),min(le,lw))),mx=max(lm,max(max(ln,ls),max(le,lw))),r=mx-mn; vec3 c=m;
       if(r>max(.045,mx*.11)){ float nw=L(g(v+uPx*vec2(-1.,1.))),ne=L(g(v+uPx)),sw=L(g(v-uPx)),se=L(g(v+uPx*vec2(1.,-1.))); vec2 d=vec2(-((nw+ne)-(sw+se)),((nw+sw)-(ne+se))); float rd=max((nw+ne+sw+se)*.03,.0078); d=clamp(d/(min(abs(d.x),abs(d.y))+rd),-6.,6.)*uPx;
         vec3 a=.5*(g(v+d*(1./3.-.5))+g(v+d*(2./3.-.5))), b=a*.5+.25*(g(v-d*.5)+g(v+d*.5)); float lb=L(b); c=lb<mn||lb>mx?a:b; }
@@ -58,8 +58,8 @@ export function makePost(renderer, scene, camera, { samples = 4, ao = true } = {
     render() {
       renderer.setRenderTarget(T.main); renderer.clear(); renderer.render(scene, camera)
       if (api.ao) { const u = aoMat.uniforms, t = Math.tan(camera.fov * Math.PI / 360) / camera.zoom; lin.uniforms.tD.value = T.main.depthTexture; lin.uniforms.uZ.value.set(camera.near, camera.far); draw(lin, T.z); u.tD.value = T.z.texture; u.uP.value.set(t * camera.aspect, t, 0, 0); u.uZ.value.set(camera.near, camera.far); draw(aoMat, T.a); blurMat.uniforms.tA.value = T.a.texture; blurMat.uniforms.uD.value.set(half.value.x, 0); draw(blurMat, T.b); blurMat.uniforms.tA.value = T.b.texture; blurMat.uniforms.uD.value.set(0, half.value.y); draw(blurMat, T.a) }
-      let src = T.main.texture, w = px.value.x, h = px.value.y; T.d.forEach((d, i) => { down.uniforms.t.value = src; down.uniforms.uPx.value.set(w, h); down.uniforms.uCut.value = i ? 0 : 1.05; draw(down, d); src = d.texture; w = 1 / d.width; h = 1 / d.height })
+      let src = T.main.texture, w = px.value.x, h = px.value.y; T.d.forEach((d, i) => { down.uniforms.t.value = src; down.uniforms.uPx.value.set(w, h); down.uniforms.uCut.value = i ? 0 : .78; draw(down, d); src = d.texture; w = 1 / d.width; h = 1 / d.height })
       for (let i = 3; i >= 0; i--) { const s = i === 3 ? T.d[4] : T.u[i + 1]; up.uniforms.t.value = s.texture; up.uniforms.b.value = T.d[i].texture; up.uniforms.uPx.value.set(.5 / T.d[i].width, .5 / T.d[i].height); draw(up, T.u[i]) }
-      const g = grade.uniforms; g.tC.value = T.main.texture; g.tA.value = T.a.texture; g.tB.value = T.u[0].texture; g.uBloom.value = api.bloom.strength; g.uAO.value = api.ao ? .85 : 0; draw(grade, T.ldr); fin.uniforms.t.value = T.ldr.texture; draw(fin, null)} }
+      const g = grade.uniforms; g.tC.value = T.main.texture; g.tA.value = T.a.texture; g.tB.value = T.u[0].texture; g.uBloom.value = api.bloom.strength; g.uAO.value = api.ao ? 1 : 0; draw(grade, T.ldr); fin.uniforms.t.value = T.ldr.texture; draw(fin, null)} }
   return api
 }

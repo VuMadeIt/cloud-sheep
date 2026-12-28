@@ -15,7 +15,7 @@ export class Motes {
       fragmentShader: /* glsl */`varying vec4 c; varying vec3 d; void main(){ vec2 p=gl_PointCoord*2.-1.; float s=sin(d.z),k=cos(d.z); vec2 q=mat2(k,-s,s,k)*p; float r=length(p),a=0.; vec3 col=c.rgb; int t=int(d.y+.5);
         if(t==0) a=smoothstep(1.,.75,r); else if(t==1){ q.y=-q.y; q*=1.15; q.y+=.18; float x=abs(q.x); float h=length(vec2(x-.38,q.y-.28))-.42; float b=max(x+abs(q.y-.02)*.0+(-q.y)*.78-.62,-q.y-.92); a=smoothstep(.06,-.02,min(h,max(b,q.y-.32))); col+=.25*smoothstep(.3,0.,length(q-vec2(-.35,.45))); }
         else if(t==2) a=smoothstep(1.,.85,length(q*vec2(1.7,1.)+vec2(0.,.2*q.x*q.x))); else if(t==3) a=smoothstep(.12,.03,abs(p.x))*smoothstep(1.,.2,abs(p.y))*.8;
-        else if(t==4){ float x=max(0.,1.-(abs(q.x)*abs(q.y)*26.+r)); a=x*x*2.2; } else if(t==5){ a=smoothstep(1.,.1,r)*.55; } else if(t==6){ vec2 z=p; float l=min(min(abs(z.y-.6),abs(z.y+.6))+max(0.,abs(z.x)-.5),abs(z.y*.64+z.x)*.8+max(0.,abs(z.y)-.6)); a=smoothstep(.2,.08,l); }
+        else if(t==4){ float x=max(0.,1.-(abs(q.x)*abs(q.y)*26.+r)); a=x*x*2.2; } else if(t==5){ a=smoothstep(1.,.1,r)*.55; } else if(t==6){ vec2 z=vec2(p.x,-p.y)*1.25; float l=min(length(vec2(max(abs(z.x)-.42,0.),abs(z.y)-.5)),0.+length(z-vec2(.42,.5)*clamp(dot(z,vec2(.42,.5))/.4264,-1.,1.))); a=smoothstep(.26,.10,l); }
         else if(t==7){ float an=atan(q.y,q.x); a=smoothstep(.9,.5,r+.35*abs(sin(an*3.))); } else if(t==8){ a=pow(max(0.,1.-r),2.2)*1.4; col*=1.+2.*smoothstep(.35,0.,r); } else a=smoothstep(1.,.85,length(q*vec2(2.4,1.)));
         a*=c.a; if(a<.01) discard; gl_FragColor=vec4(col,a); }` })
     this.mesh = new THREE.Points(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 8
@@ -41,7 +41,7 @@ const ZERO = new V3(), _u = new V3(), _m = new THREE.Matrix4(), _q = new THREE.Q
 export class Puffs {
   constructor(max = 180) {
     const g = new THREE.IcosahedronGeometry(1, 3), p = g.attributes.position; for (let i = 0; i < p.count; i++) { _v.fromBufferAttribute(p, i); const n = 1 + noise3(_v.x * 2.3, _v.y * 2.3, _v.z * 2.3) * .55; p.setXYZ(i, _v.x * n, _v.y * n, _v.z * n) } g.computeVertexNormals()
-    this.mesh = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ roughness: 1, envMapIntensity: .9 }), max); this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.mesh.setColorAt(0, new THREE.Color(1, 1, 1)); this.l = []; this.max = max; this.mesh.count = 0
+    this.mesh = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial(), max); this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.mesh.setColorAt(0, new THREE.Color(1, 1, 1)); this.l = []; this.max = max; this.mesh.count = 0
   }
   /** fly from a point to a (moving) target, then call done */
   fly(from, target, color, size = .1, T = .4, arcUp = .3, done) { if (this.l.length >= this.max) { done?.(); return } this.l.push({ from: from.clone(), target, c: new THREE.Color(color), size, t: 0, T, up: arcUp, side: new V3(Math.random() - .5, Math.random() - .5, Math.random() - .5).multiplyScalar(.7), done, r: Math.random() * 6 }) }
@@ -53,27 +53,16 @@ export class Puffs {
   }
 }
 
-export function neighbourPlanet(sky) {
-  const g = new THREE.Group(), k = new Kit(), r = rng(41), G = new THREE.SphereGeometry(16, 64, 40), p = G.attributes.position, a = new Float32Array(p.count * 3), c = new THREE.Color(), pink = new THREE.Color('#f08cc8'), teal = new THREE.Color('#3fcfd8')
-  for (let i = 0; i < p.count; i++) { _v.fromBufferAttribute(p, i).normalize(); const n = noise3(_v.x * 1.5 + 4, _v.y * 1.5, _v.z * 1.5) + noise3(_v.x * 4, _v.y * 4, _v.z * 4) * .25, land = n > .0; c.copy(land ? pink : teal); if (!land) c.lerp(new THREE.Color('#a9f0ee'), clamp(.25 + n) * 1.2); _v.multiplyScalar(land ? 16.6 : 16); p.setXYZ(i, _v.x, _v.y, _v.z); a.set([c.r, c.g, c.b], i * 3) }
-  G.computeVertexNormals(); G.setAttribute('color', new THREE.BufferAttribute(a, 3)); k.add(G, '#fff', undefined, undefined, 1, 'satin')
-  for (let i = 0; i < 70; i++) { const y = r() * 2 - 1, t = r() * 6.28, s = Math.sqrt(1 - y * y); _v.set(s * Math.cos(t), y, s * Math.sin(t)); if (noise3(_v.x * 1.5 + 4, _v.y * 1.5, _v.z * 1.5) < .1) continue; k.ball(.8 + r() * .8, r() < .5 ? '#e777ba' : '#ffb3dc', _v.clone().multiplyScalar(17.3).toArray(), 1, 'satin', 10) }
-  k.torus(25, .55, '#ffe3b8', [0, 0, 0], [1.25, .3, 0], 'satin', Math.PI * 2, 90); k.torus(27.5, .28, '#ffc6e2', [0, 0, 0], [1.25, .3, 0], 'satin', Math.PI * 2, 90)
-  const m = k.build(false); m.traverse(o => { o.receiveShadow = false; o.frustumCulled = false; if (o.isMesh) { o.material = o.material.clone(); o.material.onBeforeCompile = (q) => { q.fragmentShader = q.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*.42;') }; o.material.customProgramCacheKey = () => 'neighbour' } }); g.add(m); const dir = new V3(.62, .50, -.60).normalize()
-  g.userData.update = (dt, p) => { _v.copy(dir).applyQuaternion(sky.rot); g.position.copy(p).addScaledVector(_v, 290); m.rotation.y += dt * .02 }
-  return g
-}
-
 export class Critters {
   constructor(scene, motes) {
     this.motes = motes; const r = rng(88), B = new Kit(); this.t = 0
     B.ball(.115, '#ffca2e', [0, 0, 0], [.95, .9, 1.2], 'matte', 18); for (const z of [-.05, .045]) B.add(new THREE.TorusGeometry(.098, .02, 8, 22), '#3a2a22', [0, 0, z], undefined, [1, .95, 1], 'matte'); B.ball(.03, '#3a2a22', [0, 0, -.14], [1, 1, 1.2], 'matte', 8)
     for (const s of [-1, 1]) { B.ball(.022, '#17121a', [s * .045, .02, .118], 1, 'gloss', 10); B.ball(.014, '#ff8f9c', [s * .07, -.018, .105], 1, 'matte', 8); B.tube([[s * .03, .08, .09], [s * .045, .14, .12], [s * .06, .155, .15]], .006, '#3a2a22', 'matte', 6, 5) }
-    const wing = new THREE.SphereGeometry(.085, 10, 6); wing.scale(1.2, .08, .7); wing.translate(.1, 0, 0); const wm = new THREE.MeshStandardMaterial({ color: '#f0f8ff', transparent: true, opacity: .75, roughness: .2 })
+    const wing = new THREE.SphereGeometry(.085, 10, 6); wing.scale(1.2, .08, .7); wing.translate(.1, 0, 0); const wm = new THREE.MeshLambertMaterial({ color: '#f6f3ea', transparent: true, opacity: .8 })
     this.bees = []; for (let i = 0; i < 16; i++) { const g = B.build(); const W = [1, -1].map(s => { const w = new THREE.Mesh(wing, wm); w.scale.x = s; w.position.set(s * .03, .085, .0); g.add(w); return w }); scene.add(g)
       const reg = REGIONS[i % 6], d = offset(reg.d, (r() - .5) * 18, (r() - .5) * 18); this.bees.push({ g, W, d, home: d.clone(), to: d.clone(), h: .6, vy: 0, s: r() * 9, wait: r() * 3, f: new V3(1, 0, 0), size: .85 + r() * .7 }) }
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, .02, .11, 0, .10, .12, 0, .0, 0, 0, .02, .12, 0, 0, .0, 0, -.02, 0, 0, -.02, .11, 0, -.01, .07, 0, -.09], 3)); wg.computeVertexNormals()
-    this.flies = []; const cols = ['#ffffff', '#ffd84d', '#8fc7ff', '#ffb0d5', '#c9a7ff']; for (let i = 0; i < 18; i++) { const g = new THREE.Group(), mt = new THREE.MeshLambertMaterial({ color: cols[i % 5], side: THREE.DoubleSide }), W = [1, -1].map(s => { const w = new THREE.Mesh(wg, mt); w.scale.x = s; g.add(w); return w }); scene.add(g); const d = offset(REGIONS[i % 6].d, (r() - .5) * 22, (r() - .5) * 22); this.flies.push({ g, W, home: d, s: r() * 99, rad: 1.5 + r() * 2.5 }) }
+    this.flies = []; const cols = ['#fff6e4', '#f8dc86', '#b5cdea', '#f4c3d2', '#d3c3ec']; for (let i = 0; i < 18; i++) { const g = new THREE.Group(), mt = new THREE.MeshLambertMaterial({ color: cols[i % 5], side: THREE.DoubleSide }), W = [1, -1].map(s => { const w = new THREE.Mesh(wg, mt); w.scale.x = s; g.add(w); return w }); scene.add(g); const d = offset(REGIONS[i % 6].d, (r() - .5) * 22, (r() - .5) * 22); this.flies.push({ g, W, home: d, s: r() * 99, rad: 1.5 + r() * 2.5 }) }
   }
   update(dt, player, firePos, onBee) {
     this.t += dt; const t = this.t, up = player.d
@@ -87,7 +76,7 @@ export class Critters {
       const h = d2.sub(d); h.addScaledVector(d, -h.dot(d)).normalize(); frame(f.g, d, h, R + Math.max(heightAt(d), -.3) + .75 + Math.sin(a * 3) * .25 + Math.sin(t * 9 + f.s) * .03, 1); const w = Math.sin(t * 13 + f.s) * .95; f.W[0].rotation.z = w; f.W[1].rotation.z = -w }
     // drifting life around the player
     const M = this.motes, near = (r) => offset(up, (Math.random() - .5) * r, (Math.random() - .5) * r), P = (d, h) => d.clone().multiplyScalar(R + Math.max(heightAt(d), -.3) + h), n = U.uNight.value
-    if (n > .4 && Math.random() < dt * 11 * n) { const d = near(24); if (terrain(d.x, d.y, d.z).dirt > 0) M.emit(P(d, .3 + Math.random() * 1.2), { kind: 'glow', size: .13, life: 4 + Math.random() * 3, color: '#d8ff6a', glow: 1.7, wob: .55, vel: d.clone().multiplyScalar(.06) }) }
+    if (n > .4 && Math.random() < dt * 20 * n) { const d = near(24); if (terrain(d.x, d.y, d.z).dirt > 0) M.emit(P(d, .3 + Math.random() * 1.2), { kind: 'glow', size: .15, life: 4 + Math.random() * 3, color: '#ffd873', glow: 1.5, wob: .55, vel: d.clone().multiplyScalar(.06) }) }
     if (n < .5 && Math.random() < dt * 4) M.emit(P(near(22), .5 + Math.random() * 2.5), { kind: 'dot', size: .028, life: 6, color: '#fffbe0', wob: .3, vel: up.clone().multiplyScalar(.05), alpha: .8 })
     const inBl = arc(up, REGIONS[3].d); if (inBl < 17 && Math.random() < dt * 14) { const d = near(20); M.emit(P(d, 2.4 + Math.random() * 1.6), { kind: 'petal', size: .075, life: 6, color: Math.random() < .5 ? '#ffc6e0' : '#ff9ecb', spin: 2, wob: .8, grav: .06, vel: d.clone().multiplyScalar(-.42) }) }
     if (arc(up, firePos.d) < 26) { this.em = (this.em || 0) + dt * (9 + n * 12); while (this.em > 1) { this.em--; const o = offset(firePos.d, (Math.random() - .5) * .4, (Math.random() - .5) * .4); M.emit(P(o, .45), { kind: 'glow', size: .035 + Math.random() * .05, life: 1.6 + Math.random() * 2, color: Math.random() < .6 ? '#ff9a3a' : '#ffd070', glow: 2.6, wob: .75, vel: o.clone().multiplyScalar(.7 + Math.random() * .6), drag: .25 }) } if (Math.random() < dt * 4) M.emit(P(firePos.d, 1.1), { kind: 'smoke', size: .35, life: 3, color: '#cfd3dc', alpha: .22, grow: 2.5, vel: firePos.d.clone().multiplyScalar(.55), wob: .2 }) }

@@ -1,68 +1,45 @@
 // Home base and landmarks: barn, wool press, Bramble's stall, workbench, cuddle pen, nest, campfire, windmill
 import * as THREE from 'three'
 import { V3, U, rng, patch, GLSL_NOISE, NOISE_U, damp } from '../core/util.js'
-import { R, REGIONS, WINDMILL, offset, plant, yawTo, addSolid, terrain, arc, heightAt } from './terrain.js'
+import { R, REGIONS, WINDMILL, offset, plant, yawTo, addSolid, addWall, addRing, addFloor, terrain, arc, heightAt } from './terrain.js'
+import { spinner, barnLeaf, bed, well, pasture } from './ranch.js'
 import { Kit, MATS, at } from './kit.js'
 import { crown, LEAF } from './flora.js'
 
 const H = REGIONS[0].d
 export const SPOT = {} // name -> { d, matrix }
-const RED = '#b3221d', RED2 = '#d23a2c', CREAM = '#f4ecdc', NAVY = '#2b3854', WOOD = '#a86a3a', DARK = '#1d1a1c', GOLD = '#f2b21c', BLUE = '#1a88d6'
+/** things that swing: { open, k, leaves: [{ o, sign, max }], walls | ring, locked } */
+export const DOORS = {}
+const RED = '#c4604d', RED2 = '#d0705b', CREAM = '#fbf2df', NAVY = '#6f7fa3', WOOD = '#b98a5d', DARK = '#6b5a52', GOLD = '#efc163', BLUE = '#6db3bd'
 
 /** place a built group facing the yard centre and remember it */
-function place(root, name, g, x, z, { face = H, turn = 0, solid = 0, sink = 0.02 } = {}) {
-  const d = offset(H, x, z), m = plant(d, yawTo(d, face) + turn, 1, sink); at(g, m); root.add(g); SPOT[name] = { d, m, g }; if (solid) addSolid(d, solid); return g
+function place(root, name, g, x, z, { face = H, turn = 0, solid = 0, sink = 0.02, scale = 1 } = {}) {
+  const d = offset(H, x, z), m = plant(d, yawTo(d, face) + turn, 1, sink); at(g, scale === 1 ? m : plant(d, yawTo(d, face) + turn, scale, sink)); root.add(g); SPOT[name] = { d, m, g }; if (solid) addSolid(d, solid); return g
 }
 const solidLocal = (name, x, z, r) => { const p = new V3(x, 0, z).applyMatrix4(SPOT[name].m).normalize(); addSolid(p, r) }
 
 function barn() {
   const k = new Kit(), W = 4.3, D = 4.4, h = 2.35, rh = 1.75, n = 13, pw = W / n
-  k.box(W + .5, .5, D + .5, '#aaa69c', [0, .02, 0], [0, 0, 0], 'stone', .06)
+  k.box(W + .5, .42, D + .5, '#cbbfa9', [0, 0, 0], [0, 0, 0], 'stone', .06)
   const top = (x) => h + rh * (1 - Math.abs(x) / (W / 2)) - .06
   for (const z of [D / 2, -D / 2]) for (let i = 0; i < n; i++) { const x = -W / 2 + (i + .5) * pw; if (z > 0 && Math.abs(x) < .82) { const y0 = 2.38, y1 = top(x); k.box(pw * .95, y1 - y0, .1, RED, [x, (y0 + y1) / 2, z], [0, 0, 0], 'matte', .025, .16); continue }
     const y1 = top(x); k.box(pw * .95, y1 - .2, .1, RED, [x, .2 + (y1 - .2) / 2, z], [0, 0, 0], 'matte', .025, .16) }
   for (const s of [-1, 1]) for (let i = 0; i < 13; i++) k.box(.1, h - .15, D / 13 * .95, RED, [s * W / 2, .2 + (h - .15) / 2, -D / 2 + (i + .5) * D / 13], [0, 0, 0], 'matte', .025, .16)
-  // dark insides, straw floor, a peek of hay
-  k.box(W - .2, h + 1.0, .1, '#3b2418', [0, 1.7, -1.1], [0, 0, 0], 'matte', .02); k.box(W - .2, .08, D - .2, '#241610', [0, h + .25, 0], [0, 0, 0], 'matte', .02); for (const s of [-1, 1]) k.box(.08, h, D - .2, '#4a2c1c', [s * (W / 2 - .12), .3 + h / 2, 0], [0, 0, 0], 'matte', .02); k.box(W - .3, .06, D - .2, '#a88440', [0, .30, 0], [0, 0, 0], 'matte', .02)
-  for (const [x, y, z, a] of [[-.95, .58, -.55, .1], [-.2, .58, -.6, -.06], [.62, .58, -.5, .12], [-.55, 1.06, -.6, .04], [.3, 1.06, -.58, -.1], [1.35, .58, -.2, 1.5]]) { k.push([x, y, z], [0, a, 0]); k.box(.78, .48, .5, '#d9ae4a', [0, 0, 0], [0, 0, 0], 'matte', .07, .12); for (const q of [-.2, .2]) k.box(.035, .5, .52, '#8a5a2c', [q, 0, 0], [0, 0, 0], 'matte', .01); k.pop() }
+  // a real room: board floor, tie beams, inner lining
+  for (let i = 0; i < 12; i++) k.box((W - .1) / 12 * .97, .05, D - .1, '#c89f6e', [-W / 2 + .05 + (i + .5) * (W - .1) / 12, .205, 0], [0, 0, 0], 'matte', .012, .08); for (const z of [-1.2, .5]) k.box(W - .1, .13, .13, '#9a7450', [0, h + .02, z], [0, 0, 0], 'matte', .03); for (const s of [-1, 1]) k.box(.05, h - .2, D - .15, '#d9b98c', [s * (W / 2 - .08), .2 + (h - .2) / 2, 0], [0, 0, 0], 'matte', .01); k.box(W - .15, h + .5, .05, '#d9b98c', [0, .2 + (h + .5) / 2, -D / 2 + .08], [0, 0, 0], 'matte', .01)
   for (const s of [-1, 1]) { k.box(.2, h + .1, .2, CREAM, [s * W / 2, .25 + h / 2, D / 2 + .02], [0, 0, 0], 'matte', .03); k.box(.2, h + .1, .2, CREAM, [s * W / 2, .25 + h / 2, -D / 2 - .02], [0, 0, 0], 'matte', .03) }
   for (const s of [-1, 1]) k.box(.17, 2.25, .2, CREAM, [s * .86, 1.32, D / 2 + .05], [0, 0, 0], 'matte', .03); k.box(2.0, .2, .22, CREAM, [0, 2.45, D / 2 + .06], [0, 0, 0], 'matte', .04)
-  // doors, swung open, with the classic Z brace
-  for (const s of [-1, 1]) { k.push([s * .97, .3, D / 2 + .1], [0, s * -.42, 0]); const dw = .84; for (let i = 0; i < 4; i++) k.box(dw / 4 * .95, 2.05, .07, RED2, [s * (i + .5) * dw / 4, 1.05, 0], [0, 0, 0], 'matte', .02, .08)
-    for (const y of [.25, 1.85]) k.box(dw, .14, .05, CREAM, [s * dw / 2, y, .055], [0, 0, 0], 'matte', .02); k.box(.13, 1.68, .05, CREAM, [s * dw / 2, 1.05, .055], [0, 0, s * .46], 'matte', .02); k.pop() }
   // roof: overlapping slate shingles, a bit wonky
   const len = Math.hypot(W / 2 + .45, rh + .34), ang = Math.atan2(rh, W / 2), r = rng(3)
-  for (const s of [-1, 1]) { k.push([0, h + rh + .16, 0], [0, 0, -s * ang]); k.box(len, .09, D + .7, '#1f2940', [s * len / 2, -.04, 0], [0, 0, 0], 'matte', .02)
+  for (const s of [-1, 1]) { k.push([0, h + rh + .16, 0], [0, 0, -s * ang]); k.box(len, .09, D + .7, '#5d6b8e', [s * len / 2, -.04, 0], [0, 0, 0], 'matte', .02)
     const rows = 7, cols = 9; for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) { const l = len / rows, w = (D + .8) / cols; k.box(l * 1.28, .075, w * .95, NAVY, [s * (i + .56) * l, .035 + (rows - i) * .002, -(D + .8) / 2 + (j + .5) * w + (r() - .5) * .03], [0, (r() - .5) * .05, s * -(.055 + r() * .035)], 'satin', .02, .28) } k.pop() }
-  k.box(.2, .13, D + .9, '#39496b', [0, h + rh + .22, 0], [0, 0, 0], 'satin', .05)
+  k.box(.2, .13, D + .9, '#8593b4', [0, h + rh + .22, 0], [0, 0, 0], 'satin', .05)
   // round badge: a little cloud sheep
   k.push([0, 3.12, D / 2 + .09]); k.cyl(.36, .36, .07, '#6b4a2c', [0, 0, 0], [Math.PI / 2, 0, 0], 'matte', 32); k.torus(.36, .06, CREAM, [0, 0, .03], [0, 0, 0], 'matte')
   for (const [x, y, q] of [[-.13, 0, .12], [0, .07, .14], [.12, .02, .12], [-.04, -.07, .12], [.08, -.08, .1]]) k.ball(q, '#fffdf6', [x, y, .05], [1, 1, .5], 'matte', 14); k.ball(.075, '#3a3340', [.2, -.02, .1], [1, 1.1, .6], 'satin', 12); k.pop()
   // lantern
   k.box(.05, .05, .3, DARK, [1.35, 2.3, D / 2 + .18], [0, 0, 0], 'satin', .01); k.cyl(.07, .09, .2, '#ffd27a', [1.35, 2.13, D / 2 + .3], [0, 0, 0], 'glow', 10); k.cyl(.02, .12, .08, DARK, [1.35, 2.27, D / 2 + .3], [0, 0, 0], 'satin', 10)
   return k.build()
-}
-
-function press() { // the wool press: hopper in, bale out of the cannon
-  const g = new THREE.Group(), k = new Kit()
-  k.box(2.7, .24, 2.1, '#a3a29c', [0, .08, 0], [0, 0, 0], 'stone', .05)
-  for (const x of [-.55, .55]) for (const z of [-.34, .34]) k.box(.17, .62, .17, '#1c1c20', [x, .42, z], [0, 0, 0], 'satin', .025)
-  k.box(1.52, 1.06, 1.06, BLUE, [0, 1.14, 0], [0, 0, 0], 'gloss', .12); k.box(1.57, .15, 1.11, CREAM, [0, 1.25, 0], [0, 0, 0], 'gloss', .04)
-  for (const x of [-.58, .58]) for (const y of [.80, 1.52]) k.cyl(.045, .045, .06, GOLD, [x, y, .54], [Math.PI / 2, 0, 0], 'metal', 6)
-  // little cream cloud on the flank
-  for (const [x, y, q] of [[-.12, 0, .1], [0, .05, .13], [.13, 0, .1]]) k.ball(q, '#fff', [.765, .92 + y, x], [.25, 1, 1], 'satin', 14)
-  k.box(.62, .1, .5, '#2a2a30', [.2, 1.70, 0], [0, 0, 0], 'satin', .02)
-  { const f = new THREE.CylinderGeometry(.92, .40, .46, 4, 1, true); f.rotateY(Math.PI / 4); k.add(f, '#f5bd2a', [.2, 1.96, 0], [0, 0, 0], [1.02, 1, .86], 'gloss'); const f2 = f.clone(); f2.scale(-.97, 1, .97); k.add(f2, '#c98d12', [.2, 1.965, 0], [0, 0, 0], [1.02, 1, .86], 'satin')
-    for (const s of [-1, 1]) { k.box(1.40, .055, .07, '#ffcf45', [.2, 2.19, s * .56], [0, 0, 0], 'gloss', .02); k.box(.07, .055, 1.18, '#ffcf45', [.2 + s * .665, 2.19, 0], [0, 0, 0], 'gloss', .02) } }
-  k.cyl(.055, .055, .55, '#8d98a8', [-.42, 1.92, -.3], [0, 0, 0], 'metal', 12); k.cyl(.10, .10, .1, DARK, [-.42, 2.22, -.3], [0, 0, 0], 'satin', 12)
-  const cannon = new Kit(); cannon.lathe([[.0, -.3], [.30, -.28], [.36, 0], [.36, .55], [.37, 1.1], [.42, 1.42], [.45, 1.55]], BLUE, undefined, undefined, 1, 'gloss', 32); cannon.lathe([[.45, 1.55], [.36, 1.55], [.33, 1.2], [.30, .4], [0, .4]], '#0d3f63', undefined, undefined, 1, 'matte', 32); cannon.torus(.455, .035, GOLD, [0, 1.55, 0], [Math.PI / 2, 0, 0], 'metal'); for (const y of [.12, .82]) cannon.torus(.372, .032, CREAM, [0, y, 0], [Math.PI / 2, 0, 0])
-  const c = cannon.build(); c.position.set(-.62, 1.62, 0); c.rotation.z = .52; g.add(c)
-  const w = new Kit(); w.torus(.40, .05, GOLD, [0, 0, 0]); w.cyl(.09, .09, .12, '#23232a', [0, 0, 0], [Math.PI / 2, 0, 0], 'satin', 6); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; w.cyl(.022, .022, .36, '#e0a015', [Math.cos(a) * .22, Math.sin(a) * .22, 0], [0, 0, a - Math.PI / 2], 'gloss', 8) } w.ball(.05, RED2, [.4, 0, .1], 1, 'gloss', 12)
-  const wheel = w.build(); wheel.position.set(-.02, 1.08, .64); g.add(wheel); g.add(k.build())
-  // bounce pad: herd a fluffy sheep onto it for a free, better-paid shear
-  const p = new Kit(); p.cyl(.78, .86, .16, '#e8504a', [0, .06, 0], [0, 0, 0], 'gloss', 36); p.torus(.78, .07, CREAM, [0, .14, 0], [Math.PI / 2, 0, 0]); for (const [x, z, q] of [[-.2, .02, .2], [.02, -.08, .24], [.24, .03, .19], [.02, .12, .2]]) p.cyl(q, q, .02, '#fff', [x, .15, z], [0, 0, 0], 'satin', 22)
-  const pad = p.build(); pad.position.set(2.25, .0, .25); g.add(pad)
-  g.userData = { cannon: c, wheel, pad }; return g
 }
 
 function stall() {
@@ -110,15 +87,6 @@ function bench() {
   return k.build()
 }
 
-function pen() { // cuddle pen: ring fence, hay bed, heart sign
-  const k = new Kit(), n = 15, rad = 1.75
-  for (let i = 0; i < n; i++) { const a = (i + 1.5) / (n + 2) * 6.283, x = Math.sin(a) * rad, z = Math.cos(a) * rad; k.box(.11, .78, .11, '#f1e9d8', [x, .38, z], [0, a, 0], 'satin', .03); k.ball(.075, '#f1e9d8', [x, .80, z], 1, 'satin', 10)
-    if (i < n - 1) { const b = (i + 2) / (n + 2) * 6.283; for (const y of [.3, .58]) k.box(.72, .08, .045, '#fff8ea', [Math.sin(b) * rad * .985, y, Math.cos(b) * rad * .985], [0, b, 0], 'satin', .02) } }
-  const r = rng(8); for (let i = 0; i < 200; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * 1.25; k.box(.3, .02, .02, r() < .5 ? '#e9c556' : '#cf9f38', [Math.cos(a) * d, .05 + r() * .09, Math.sin(a) * d], [r() * .4, r() * 6, r() * .3], 'matte', .004) } k.cyl(1.3, 1.4, .07, '#c99b3b', [0, .03, 0], [0, 0, 0], 'matte', 28)
-  k.box(.09, 1.5, .09, WOOD, [-1.15, .75, 1.55], [0, 0, 0], 'matte', .02); k.box(.62, .5, .07, '#fff3e0', [-1.15, 1.45, 1.58], [0, 0, -.05], 'satin', .06)
-  const s = new THREE.Shape(); s.moveTo(0, -.15); s.bezierCurveTo(-.28, .02, -.17, .22, 0, .09); s.bezierCurveTo(.17, .22, .28, .02, 0, -.15); k.add(new THREE.ExtrudeGeometry(s, { depth: .04, bevelSize: .012, bevelThickness: .012, bevelSegments: 3, curveSegments: 14 }), '#ff5f86', [-1.15, 1.45, 1.6], [0, 0, -.05], 1, 'gloss')
-  return k.build()
-}
 function nest() {
   const k = new Kit(), r = rng(12); for (let i = 0; i < 90; i++) { const a = r() * 6.28; k.box(.42, .035, .035, ['#a9743c', '#c79450', '#8a5a2c'][i % 3], [Math.cos(a) * (.42 + r() * .1), .06 + r() * .2, Math.sin(a) * (.42 + r() * .1)], [(r() - .5) * .5, -a + Math.PI / 2 + (r() - .5) * .5, (r() - .5) * .4], 'matte', .012) } for (const [x, z, q] of [[0, 0, .26], [.16, .1, .2], [-.17, .06, .2], [.03, -.17, .2]]) k.ball(q, '#fff', [x, .08, z], [1, .5, 1], 'matte', 14); return k.build()
 }
@@ -131,7 +99,7 @@ function campfire() {
   const fm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { ...NOISE_U, uTime: U.uTime, uNight: U.uNight }, vertexShader: 'varying vec2 v; uniform float uTime; void main(){ v=uv; vec3 p=position; float s=uv.y*uv.y; p.x+=sin(uTime*5.+uv.y*5.+position.z*9.)*.06*s; p.z+=cos(uTime*4.3+uv.y*4.)*.05*s; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }',
     fragmentShader: `varying vec2 v; uniform float uTime,uNight; ${GLSL_NOISE} void main(){ float n=vnoise(vec3(v.x*5.,v.y*3.-uTime*2.6,uTime*.8))*.65+vnoise(vec3(v.x*11.,v.y*7.-uTime*4.,2.))*.35; float w=1.-abs(v.x-.5)*2.; float a=smoothstep(.0,.5,w-(v.y*.95)+n*.62-.15)*(1.-smoothstep(.65,1.,v.y)); vec3 c=mix(vec3(1.,.22,.02),vec3(1.,.78,.25),smoothstep(.25,.95,a+n*.3-v.y*.35)); gl_FragColor=vec4(c*a*(1.5+uNight*.8),a); }` })
   for (let i = 0; i < 3; i++) { const p = new THREE.PlaneGeometry(.75, 1.0, 6, 10); p.translate(0, .58, 0); const m = new THREE.Mesh(p, fm); m.rotation.y = i * Math.PI / 3; m.renderOrder = 5; g.add(m) }
-  const l = new THREE.PointLight('#ff9a3d', 6, 13, 1.8); l.position.y = .9; g.add(l); g.userData = { light: l }; return g
+  const l = new THREE.PointLight('#ffb067', 6, 13, 1.7); l.position.y = .9; g.add(l); g.userData = { light: l }; return g
 }
 
 function sunflowers(seed = 1, n = 5) {
@@ -157,19 +125,26 @@ function fence(root, pts) {
 }
 
 function windmill() {
-  const g = new THREE.Group(), k = new Kit(); k.cyl(1.75, 1.85, .4, '#a5a198', [0, .1, 0], [0, 0, 0], 'stone', 36)
-  k.lathe([[1.55, .2], [1.38, 1.7], [1.2, 3.4], [1.02, 5.0], [1.0, 5.25]], '#f1e9da', undefined, undefined, 1, 'plaster', 56)
+  const g = new THREE.Group(), k = new Kit(); k.cyl(1.75, 1.88, .4, '#cbbfa9', [0, .1, 0], [0, 0, 0], 'stone', 40)
+  { const L = (pts, a0, al) => new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(...q)), 56, a0, al), g0 = .34, W = '#f5ecd9'
+    k.add(L([[1.55, .2], [1.45, 1.05], [1.38, 1.7], [1.325, 2.2]], g0, 6.2832 - g0 * 2), W); k.add(L([[1.325, 2.2], [1.2, 3.4], [1.02, 5.0], [1.0, 5.25]], 0, 6.2832), W); k.add(L([[1.21, 2.2], [1.27, 1.7], [1.34, 1.05], [1.43, .2]], g0, 6.2832 - g0 * 2), '#ecdcbc'); k.add(L([[1.06, 3.45], [1.21, 2.2]], 0, 6.2832), '#ecdcbc')
+    for (let i = 0; i < 9; i++) { const x = -1.2 + (i + .5) * 2.4 / 9; k.box(2.4 / 9 * .97, .05, 2 * Math.sqrt(1.42 ** 2 - x * x), '#c89f6e', [x, .29, 0], [0, 0, 0], 'matte', .012, .08) } k.cyl(1.08, 1.08, .06, '#b88a5c', [0, 3.42, 0], [0, 0, 0], 'matte', 36)
+    // the works: millstones, shaft, hopper, sacks, a ladder up
+    k.cyl(.50, .54, .30, '#cbbfa9', [-.18, .46, -.42], [0, 0, 0], 'stone', 30); k.lathe([[.10, 0], [.32, .30], [.30, .30], [.08, .02]], '#c79a68', [-.18, 1.05, -.42], undefined, 1, 'matte', 24); for (const [x, z, q] of [[.72, -.62, 1], [.92, -.18, .85], [-.98, .30, .9]]) { k.lathe([[0, 0], [.21, .02], [.25, .18], [.20, .42], [.10, .50], [.16, .57]], '#ead7b0', [x, .30, z], undefined, q, 'matte', 20); k.torus(.105 * q, .02, '#c9705c', [x, .30 + .51 * q, z], [Math.PI / 2, 0, 0], 'matte') }
+    for (const x of [.52, .86]) k.box(.05, 3.0, .05, '#b88a5c', [x, 1.75, -.88], [.14, 0, 0], 'matte', .015); for (let i = 0; i < 9; i++) k.box(.36, .045, .05, '#c79a68', [.69, .55 + i * .31, -.95 + i * .043], [0, 0, 0], 'matte', .015); k.cyl(.07, .09, .18, '#ffd27a', [0, 2.75, .35], [0, 0, 0], 'glow', 12); k.cyl(.01, .01, .6, DARK, [0, 3.1, .35], [0, 0, 0], 'satin', 6) }
   for (const [y, q] of [[1.95, 1.345], [3.7, 1.150], [5.12, 1.0]]) k.torus(q, .05, '#8c4b34', [0, y, 0], [Math.PI / 2, 0, 0], 'satin', 6.2832, 48)
   { const r = rng(4); for (let i = 0; i < 26; i++) { const a = r() * 6.28, y = .5 + r() * 4.2, q = 1.55 - y * .105; k.push([Math.sin(a) * q, y, Math.cos(a) * q], [-.1, a, 0]); k.box(.22 + r() * .16, .13, .05, ['#cfc8b8', '#ddd6c6', '#bdb6a8'][i % 3], [0, 0, 0], [0, 0, 0], 'stone', .025); k.pop() } }
   k.lathe([[1.28, 5.2], [1.2, 5.34], [.92, 5.95], [.5, 6.45], [0, 6.7]], '#a13a2b', undefined, undefined, 1, 'satin', 40); k.torus(1.27, .05, '#7d2a20', [0, 5.22, 0], [Math.PI / 2, 0, 0], 'satin'); k.ball(.1, GOLD, [0, 6.75, 0], 1, 'metal')
-  // door
-  k.push([0, .28, 1.50], [-.10, 0, 0]); k.box(.98, 1.95, .12, '#7a4b28', [0, .98, 0], [0, 0, 0], 'matte', .05); for (let i = 0; i < 4; i++) k.box(.19, 1.72, .08, '#138190', [-.3 + i * .2, .93, .05], [0, 0, 0], 'satin', .02, .1); k.ball(.045, GOLD, [.29, .9, .13], 1, 'metal', 12); k.box(1.2, .12, .4, '#a5a198', [0, -.1, .15], [0, 0, 0], 'stone', .04); k.pop()
+  // door frame; the leaf swings on its own
+  k.push([0, .28, 1.44], [-.06, 0, 0]); for (const x of [-.52, .52]) k.box(.13, 1.98, .26, '#a87b52', [x, .99, 0], [0, 0, 0], 'matte', .04); k.box(1.2, .16, .30, '#a87b52', [0, 2.0, 0], [0, 0, 0], 'matte', .05); k.box(1.25, .12, .5, '#cbbfa9', [0, -.06, .22], [0, 0, 0], 'stone', .04); k.pop()
   const win = (y, a, q) => { k.push([Math.sin(a) * q, y, Math.cos(a) * q], [0, a, 0]); k.push([0, 0, 0], [-.1, 0, 0]); k.box(.62, .74, .1, '#8c5a36', [0, 0, 0], [0, 0, 0], 'matte', .03); k.box(.48, .60, .06, '#4c7fb5', [0, 0, .04], [0, 0, 0], 'glow', .02); k.box(.045, .6, .05, '#f7f1e3', [0, 0, .07], [0, 0, 0], 'satin', .01); k.box(.48, .045, .05, '#f7f1e3', [0, 0, .07], [0, 0, 0], 'satin', .01); k.box(.7, .15, .22, '#8c4b34', [0, -.44, .1], [0, 0, 0], 'matte', .03); for (let i = 0; i < 6; i++) { k.ball(.065, '#3fae2a', [-.26 + i * .105, -.35, .12], 1, 'matte', 8); k.ball(.04, ['#ff5f86', '#fff', '#ffd21f'][i % 3], [-.26 + i * .105, -.29, .16], 1, 'satin', 8) } k.pop(); k.pop() }
   win(3.0, .42, 1.25); win(4.35, -.18, 1.11); win(2.9, -1.5, 1.25); win(3.6, 2.6, 1.2)
   g.add(k.build())
   const s = new Kit(); s.cyl(.13, .13, .7, '#5a3a26', [0, 0, -.2], [Math.PI / 2, 0, 0], 'satin', 16); s.ball(.2, '#8c4b34', [0, 0, .16], [1, 1, .7], 'satin', 16)
   for (let i = 0; i < 4; i++) { s.push([0, 0, .12], [0, 0, i * Math.PI / 2]); s.box(.1, 2.9, .08, '#8c5a36', [0, 1.45, 0], [0, 0, 0], 'matte', .02); s.box(.62, 2.15, .035, i % 2 ? '#c5302a' : '#fbf5e8', [.36, 1.75, .02], [0, .1, 0], 'matte', .015); for (let j = 0; j < 6; j++) s.box(.66, .045, .06, '#8c5a36', [.36, .75 + j * .4, .035], [0, .1, 0], 'matte', .01); s.box(.045, 2.2, .06, '#8c5a36', [.68, 1.75, .0], [0, 0, 0], 'matte', .01); s.pop() }
-  const sails = s.build(); sails.position.set(0, 5.2, 1.5); g.add(sails); g.userData = { sails }; return g
+  const sails = s.build(); sails.position.set(0, 5.2, 1.5); g.add(sails)
+  const st = new Kit(); st.cyl(.46, .46, .14, '#ddd2bd', [0, 0, 0], [0, 0, 0], 'stone', 30); st.cyl(.045, .045, 2.7, '#a87b52', [0, 1.4, 0], [0, 0, 0], 'matte', 12); st.box(.62, .06, .06, '#a87b52', [0, .12, 0], [0, 0, 0], 'matte', .02); const stone = st.build(); stone.position.set(-.18, .69, -.42); g.add(stone)
+  const lf = new Kit(); for (let i = 0; i < 4; i++) lf.box(.225, 1.86, .07, '#5fa39f', [.12 + i * .228, .94, 0], [0, 0, 0], 'matte', .025, .08); for (const z of [.045, -.045]) for (const y of [.35, 1.5]) lf.box(.9, .11, .03, '#a87b52', [.46, y, z], [0, 0, 0], 'matte', .012); lf.ball(.042, '#e8bf62', [.82, .92, .08]); lf.box(.075, .13, .02, '#e8bf62', [.82, .76, .045], [0, 0, 0], 'matte', .008); const leaf = lf.build(); leaf.position.set(-.46, .30, 1.44); g.add(leaf); g.userData = { sails, stone, leaf }; return g
 }
 
 function lamp() { const k = new Kit(); k.cyl(.045, .06, 1.7, '#6e4527', [0, .85, 0], [0, 0, 0], 'matte', 10); k.tube([[0, 1.62, 0], [.1, 1.8, 0], [.3, 1.78, 0]], .03, '#6e4527', 'matte', 10); k.cyl(.075, .095, .2, '#ffd27a', [.3, 1.58, 0], [0, 0, 0], 'glow', 12); k.cyl(.02, .13, .09, DARK, [.3, 1.71, 0], [0, 0, 0], 'satin', 12); k.cyl(.1, .1, .03, DARK, [.3, 1.47, 0], [0, 0, 0], 'satin', 12); return k.build() }
@@ -178,26 +153,36 @@ function lamp() { const k = new Kit(); k.cyl(.045, .06, 1.7, '#6e4527', [0, .85,
 function cairn(col) { const k = new Kit(); k.lathe([[0, 0], [.5, 0], [.46, .3], [.2, .36], [0, .36]], '#a8a69e', undefined, undefined, 1, 'stone', 20); k.box(.62, 1.05, .24, '#c2beb2', [0, .82, 0], [0, 0, 0], 'stone', .11); for (const [x, y, q] of [[-.1, 0, .1], [.0, .06, .12], [.11, .0, .1], [0, -.05, .11]]) k.ball(q, col, [x, .95 + y, .12], [1, 1, .4], 'satin', 12); k.ball(.055, '#3a3340', [.17, .92, .16], [1, 1.1, .6], 'satin', 10); return k.build() }
 
 export function buildHomestead() {
-  const root = new THREE.Group()
-  place(root, 'barn', barn(), 5.6, -5.9); for (const [x, z] of [[-1.5, -1.3], [1.5, -1.3], [0, -1.3], [-1.5, 1], [1.5, 1], [0, .6]]) solidLocal('barn', x, z, 1.05)
-  place(root, 'press', press(), 1.35, -6.1, { solid: 1.0 })
-  place(root, 'stall', stall(), -5.9, -3.9); for (const x of [-1.6, -.8, 0, .8, 1.6]) solidLocal('stall', x, .5, .6)
+  const root = new THREE.Group(), S = 1.35
+  // ---- the barn: workbench, bed and egg nest live inside
+  const B = place(root, 'barn', barn(), 6.9, -6.9, { scale: S }), bm = SPOT.barn.m, loc = (x, z) => new V3(x, 0, z).applyMatrix4(bm).normalize(), inB = (name, o, x, z, yaw = 0, r = 0, y = .305) => { o.applyMatrix4(bm.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z)).multiply(new THREE.Matrix4().makeRotationY(yaw))); o.updateMatrixWorld(true); root.add(o); SPOT[name] = { d: loc(x, z), m: o.matrixWorld.clone() }; if (r) addSolid(SPOT[name].d, r) }
+  addFloor(bm, { hw: 2.95, hd: 3.02, y: .30 }); addWall(bm, 0, -2.97, 2.95, .1); for (const s of [-1, 1]) { addWall(bm, s * 2.9, 0, .1, 3.0); addWall(bm, s * 2.03, 2.97, .87, .1) }
+  const leaves = [-1, 1].map(s => { const g = new THREE.Group(); g.add(barnLeaf(s)); g.position.set(s * .80, .22, 2.32); B.add(g); return { o: g, sign: s, max: 2.75 } }); DOORS.barn = { open: true, k: 1, leaves, walls: [addWall(bm, 0, 2.97, 1.16, .08)] }; SPOT.door_barn = { d: loc(0, 3.0) }
+  inB('bench', bench(), -1.25, -2.28, 0, .5); addSolid(loc(-1.9, -2.35), .5); addSolid(loc(-.6, -2.35), .5); inB('bed', bed(), 2.12, -1.75, 0, .62); inB('nest', nest(), -2.05, .75, 0, .45)
+  { const k = new Kit(); for (const [x, y, z, a] of [[2.15, .26, 1.25, 1.5], [2.2, .26, 2.1, 1.65], [2.2, .78, 1.65, 1.5]]) { k.push([x, y, z], [0, a, 0]); k.box(.82, .5, .52, '#e6c06a', [0, 0, 0], [0, 0, 0], 'matte', .11, .06); for (const q of [-.2, .2]) k.box(.04, .52, .54, '#b5885a', [q, 0, 0], [0, 0, 0], 'matte', .014); k.pop() }
+    for (const [r, y, c] of [[1.0, .012, '#e3a18f'], [.80, .02, '#f6e3c0'], [.52, .028, '#8fc0b4']]) k.cyl(r, r, .02, c, [.2, y, .1], [0, 0, 0], 'satin', 48)
+    k.cyl(.012, .012, .8, DARK, [.2, 3.05, .1], [0, 0, 0], 'satin', 6); k.cyl(.11, .14, .24, '#ffd27a', [.2, 2.55, .1], [0, 0, 0], 'glow', 16); k.cyl(.03, .19, .12, '#8593b4', [.2, 2.72, .1], [0, 0, 0], 'satin', 20); k.cyl(.02, .02, 1.6, DARK, [-2.05, 2.5, .75], [0, 0, 0], 'satin', 6); k.lathe([[.20, 0], [.12, .14], [.03, .17]], '#e08a6c', [-2.05, 1.55, .75], undefined, 1, 'satin', 24); k.ball(.07, '#ffd27a', [-2.05, 1.58, .75], 1, 'glow')
+    const o = k.build(); o.applyMatrix4(bm.clone().multiply(new THREE.Matrix4().makeTranslation(0, .305, 0))); root.add(o); addSolid(loc(2.2, 1.3), .5); addSolid(loc(2.2, 2.1), .5) }
+  const lampB = new THREE.PointLight('#ffc27a', 5, 8.5, 1.5); lampB.position.copy(new V3(.2, 2.5, .1).applyMatrix4(bm)); root.add(lampB)
+  // ---- the yard
+  const sp = place(root, 'spin', spinner(), .9, -7.4); for (const x of [-.95, 0, .95]) solidLocal('spin', x, 0, .72)
+  place(root, 'stall', stall(), -6.0, -4.0); for (const x of [-1.6, -.8, 0, .8, 1.6]) solidLocal('stall', x, .5, .6)
   const br = bramble(); at(br, SPOT.stall.m.clone().multiply(new THREE.Matrix4().makeTranslation(0, .40, .12))); root.add(br); SPOT.bramble = { d: SPOT.stall.d, g: br }
-  place(root, 'bench', bench(), 7.7, -.2, { solid: .75 }); solidLocal('bench', -.7, 0, .55); solidLocal('bench', .7, 0, .55)
-  place(root, 'pen', pen(), -.8, 7.6); for (let i = 1; i < 12; i++) { const a = (i + .5) / 13 * 6.283; solidLocal('pen', Math.sin(a) * 1.75, Math.cos(a) * 1.75, .3) }
-  place(root, 'fire', campfire(), 4.1, 5.5, { solid: .66 }); place(root, 'nest', nest(), 6.7, 3.6, { solid: .5 })
-  place(root, 'sun1', sunflowers(1, 5), 3.15, -7.6); place(root, 'sun2', sunflowers(4, 4), 8.8, -3.6); place(root, 'sun3', sunflowers(9, 3), -8.1, -1.9)
-  place(root, 'lamp1', lamp(), -3.1, -6.9, { solid: .15 }); place(root, 'lamp2', lamp(), -6.8, 3.6, { solid: .15 }); place(root, 'lamp3', lamp(), 2.3, 7.6, { solid: .15 })
-  fence(root, [[-.35, -8.0], [1.6, -8.7], [3.8, -9.3]]); fence(root, [[9.6, -4.4], [9.9, -1.8], [9.6, .5]]); fence(root, [[-3.9, -7.9], [-6.6, -6.7], [-8.6, -4.6]]); fence(root, [[-2.9, 9.6], [-5.2, 8.5]])
-  const wm = windmill(), wd = WINDMILL, m = plant(wd, yawTo(wd, H) + .25, 1, .05); at(wm, m); root.add(wm); addSolid(wd, 1.85); SPOT.windmill = { d: wd, m, g: wm }
-  { const k = sunflowers(17, 4); at(k, m.clone().multiply(new THREE.Matrix4().makeTranslation(-1.55, 0, 1.45))); root.add(k); const k2 = sunflowers(23, 3); at(k2, m.clone().multiply(new THREE.Matrix4().makeTranslation(1.6, 0, 1.3))); root.add(k2) }
+  place(root, 'well', well(), -7.6, 2.6, { solid: .85 }); place(root, 'fire', campfire(), 5.4, 4.6, { solid: .66 })
+  place(root, 'sun1', sunflowers(1, 5), 3.7, -8.9); place(root, 'sun2', sunflowers(4, 4), 10.4, -4.6); place(root, 'sun3', sunflowers(9, 3), -8.5, -2.4)
+  place(root, 'lamp1', lamp(), -2.9, -6.6, { solid: .15 }); place(root, 'lamp2', lamp(), -5.4, 3.9, { solid: .15 }); place(root, 'lamp3', lamp(), 2.9, 6.3, { solid: .15 }); place(root, 'lamp4', lamp(), 2.6, -6.4, { solid: .15, turn: 1 })
+  fence(root, [[-2.0, -9.6], [.8, -10.1], [3.2, -10.1]]); fence(root, [[-8.8, -6.2], [-9.9, -3.4], [-9.9, -.8]]); fence(root, [[11.4, -3.2], [11.6, .2], [10.6, 3.0]]); pasture(root, SPOT, DOORS)
+  // ---- the windmill
+  const WS = 1.4, wd = WINDMILL, yaw = yawTo(wd, H) + .12, m = plant(wd, yaw, WS, .05), wm = windmill(), w0 = plant(wd, yaw, 1, .05), wl = (x, z) => new V3(x, 0, z).applyMatrix4(w0).normalize(); at(wm, m); root.add(wm); SPOT.windmill = { d: wd, m, g: wm }; addFloor(w0, { r: 2.0, y: .315 * WS })
+  DOORS.mill = { open: false, k: 0, locked: true, leaves: [{ o: wm.userData.leaf, sign: -1, max: 1.9 }], ring: addRing(w0, 1.82, 2.2, .66) }; SPOT.door_mill = { d: wl(0, 2.2) }; SPOT.mill = { d: wl(-.25, -.6) }; addSolid(SPOT.mill.d, .72); addSolid(wl(1.1, -.7), .4)
+  { const k = sunflowers(17, 4); at(k, w0.clone().multiply(new THREE.Matrix4().makeTranslation(-2.3, 0, 1.7))); root.add(k); const k2 = sunflowers(23, 3); at(k2, w0.clone().multiply(new THREE.Matrix4().makeTranslation(2.3, 0, 1.6))); root.add(k2) }
   const cols = { rise: '#ffd84d', clover: '#9be08a', blossom: '#ffb3d6', moor: '#a7c4ef', star: '#c9b3ff' }
   for (const q of REGIONS.slice(1)) { const d = offset(q.d, .9, .4), c = cairn(cols[q.id]); at(c, plant(d, yawTo(d, H), 1, .05)); root.add(c); addSolid(d, .55); SPOT['cairn_' + q.id] = { d } }
-  const pd = SPOT.press.g.userData.pad; pd.updateWorldMatrix(true, false); SPOT.pad = { d: new V3().setFromMatrixPosition(pd.matrixWorld).normalize() }
-  let blink = 0
   root.userData.update = (dt, t, playerPos) => {
-    wm.userData.sails.rotation.z -= dt * .42
-    const f = SPOT.fire.g.userData.light; f.intensity = (2.2 + U.uNight.value * 9) * (.85 + .15 * Math.sin(t * 11) * Math.sin(t * 7.3) + .1 * Math.sin(t * 23))
+    wm.userData.sails.rotation.z -= dt * .34; wm.userData.stone.rotation.y += dt * .5
+    for (const D of Object.values(DOORS)) { D.k = damp(D.k, D.open ? 1 : 0, 6, dt); D.shake = Math.max(0, (D.shake || 0) - dt); for (const l of D.leaves) l.o.rotation.y = l.sign * (l.max * D.k + (D.shake ? Math.abs(Math.sin(D.shake * 40)) * .045 : 0)); D.walls?.forEach(w => { w.on = !D.open }); if (D.ring) D.ring.open = D.open }
+    lampB.intensity = 3.2 + U.uNight.value * 5
+    const f = SPOT.fire.g.userData.light; f.intensity = (1.6 + U.uNight.value * 9) * (.85 + .15 * Math.sin(t * 11) * Math.sin(t * 7.3) + .1 * Math.sin(t * 23))
     const b = br.userData; b.head.rotation.z = Math.sin(t * .9) * .05; b.head.position.y = 1.12 + Math.sin(t * 2) * .012; b.armR.rotation.x = b.talk ? Math.sin(t * 9) * .35 - .3 : Math.sin(t * 1.3) * .06; b.armL.rotation.x = Math.sin(t * 1.1 + 1) * .06
     const p = br.worldToLocal(playerPos.clone()); const want = p.length() < 7 ? Math.atan2(p.x, p.z) : 0; b.head.rotation.y = damp(b.head.rotation.y, Math.max(-.9, Math.min(.9, want)), 5, dt)
   }

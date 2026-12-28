@@ -2,23 +2,42 @@
 window.go = (d, look, pitch = -.1) => { const g = game, p = g.player; g.mode = 'play'; g.tools.root.visible = true; g.tools.swap = 1; g.ui.begin(); if (g.sky.wide) g.sky.shadows(false); p.d.copy(d).normalize(); p.f.copy(look).sub(p.d); p.fixF(); p.gh = T.standHeight(p.d); p.h = 0; p.v.set(0, 0, 0); p.pitch = pitch; g.sky.rot.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p.d); g.sceneT = -1; run(.05); return g }
 window.run = (s, dt = 1 / 30) => { for (let i = 0; i < s / dt; i++) game.step(dt) }
 window.snap = () => { const t = performance.now(); game.render(); game.r.getContext().finish(); return [Math.round(performance.now() - t), game.r.info.render.triangles, game.r.info.render.calls] }
+window.hour = (h) => { game.frozen = true; game.state.hour = h; game.sky.setHour(h) }
 window.at = (x, z) => T.offset(T.REGIONS[0].d, x, z)
 
 document.head.append(Object.assign(document.createElement('style'), { textContent: '*{animation:none!important;transition:none!important}#title.off{display:none!important}' }))
 // plays the whole loop with no rendering and reports what broke
 window.playtest = () => {
-  const g = game, s = g.state, out = {}, V = THREE.Vector3, near = (sh, r = 2.2) => { const d = sh.d.clone(), away = T.offset(d, 0, r); go(away, d, -.2); g.look = null; run(.1) }
-  const c = g.flock.list.find(q => q.id === 'cotton'); c.wool = 1.2; near(c); g.tool('vac'); run(.5); g.lmb = true; for (let i = 0; i < 40 && c.wool > .1; i++) { g.player.f.copy(c.d).sub(g.player.d); g.player.fixF(); run(.1) } g.lmb = false; run(1); out.vacuumed = [+c.wool.toFixed(2), JSON.stringify(s.bag)]
-  const pr = H.SPOT.press.d; go(pr.clone().lerp(new V(0, 1, 0), .4).normalize(), pr); run(.1); out.at = g.at; g.player.keys.KeyE = true; run(1.6); g.player.keys.KeyE = false; run(3); out.sold = [s.coins, bagN()]
-  c.wool = 1; near(c, 1.7); g.tool('shears'); run(.6); g.player.f.copy(c.d).sub(g.player.d); g.player.fixF(); run(.05); out.aim = g.look?.id; const w0 = c.wool; g.click(); run(.5); out.snip = [w0, +c.wool.toFixed(2)]
-  g.tool('feed'); run(.8); for (let i = 0; i < 3; i++) { near(c, 1.7); g.player.f.copy(c.d).sub(g.player.d); g.player.fixF(); run(.05); g.click(); run(.4) } out.friend = [c.friend, c.follow, s.food.hay]
-  for (let i = 0; i < 90; i++) { g.player.keys.KeyW = true; run(.1); g.player.look(.02, 0) } g.player.keys.KeyW = false; run(3); out.followDist = +(T.arc(c.d, g.player.d)).toFixed(2)
-  const b = g.flock.add('buttercup', at(1, 1), { friend: true, wool: .7 }); g.flock.add('cotton', at(2, 1), { friend: true }); go(at(0, 3), at(-.8, 7.6)); run(.2); s.food.hay = 9; g.breed(c, b); const n0 = g.flock.list.length; run(8); out.bred = [s.bred, g.flock.friends.map(f => f.id + ':' + f.age.toFixed(2)).join(), g.breeding]
-  s.coins = 999; g.buyEgg(); go(at(5, 2.5), at(6.7, 3.6)); run(.2); out.nest = g.at; g.interact(); run(30); out.hatched = [s.hatched, Object.keys(s.book).join()]
-  const f = g.flock.friends[1]; f.follow = false; f.wool = 1.2; f.pen = false; f.d.copy(H.SPOT.pad.d); f.y = 0; const c0 = s.coins; run(2.5); out.pad = [+f.wool.toFixed(2), s.coins - c0]
-  g.upgrade('radius'); g.upgrade('bag'); g.buyDye('sky'); out.up = JSON.stringify(s.up); g.fillOrder(); g.whistle(); g.setPhase('night'); run(4); g.store(); out.save = JSON.parse(localStorage.getItem('cloud-sheep-save-v1'))?.flock.length
-  let stuck = 0; const p = g.player; go(at(0, 0), at(0, -5)); for (let i = 0; i < 600; i++) { p.keys.KeyW = p.keys.ShiftLeft = true; if (i % 40 === 0) p.look(Math.random() * 1.6 - .8, 0); run(.1); if (T.riverSD(p.d.x, p.d.y, p.d.z) < .2 && !T.bridgeAt(p.d, .1)) stuck++ } p.keys.KeyW = p.keys.ShiftLeft = false; out.inWater = stuck; out.nan = g.flock.list.filter(q => !isFinite(q.d.x + q.y)).length; out.sheepInWater = g.flock.list.filter(q => !q.friend && T.riverSD(q.d.x, q.d.y, q.d.z) < 0 && !T.bridgeAt(q.d)).length; out.step = s.step
-  // each bridge can be crossed
-  out.bridges = T.BRIDGES.map(b => { go(b.a, b.b); p.keys.KeyW = true; let ok = false; for (let i = 0; i < 80; i++) { run(.05); if (T.arc(p.d, b.b) < .5) ok = true } p.keys.KeyW = false; return ok }); return out
+  const g = game, s = g.state, K = g.player.keys, out = {}, S = H.SPOT
+  const near = (sh, r = 1.9) => { const d = sh.d.clone(); go(T.offset(d, 0, r), d, -.2); g.look = null; run(.1); face(sh.d) }, face = (d) => { g.player.f.copy(d).sub(g.player.d); g.player.fixF(); run(.05) }
+  const use = (n, from, r = 1.9) => { const d = S[n].d; go(from ? d.clone().addScaledVector(from.clone().sub(d).normalize(), r / T.R).normalize() : T.offset(d, 0, r), d, -.25); run(.1); return g.at }, tap = () => { g.interact(); run(.1); K.KeyE = false; g.letGo() }
+  g.frozen = true; s.hour = 10
+  // 1 vacuum, spin, sell
+  const c = g.flock.list.find(q => q.id === 'cotton'); c.wool = 1.2; near(c); g.tool('vac'); run(.5); g.lmb = true; for (let i = 0; i < 40 && c.wool > .1; i++) { face(c.d); run(.1) } g.lmb = false; run(1); out.vacuumed = [+c.wool.toFixed(2), +bagN().toFixed(1)]
+  out.spinAt = use('spin', at(.9, 0), 2.2); g.interact(); K.KeyE = true; run(4); K.KeyE = false; out.spun = [+bagN().toFixed(2), JSON.stringify(s.yarn)]; out.stallAt = use('bramble', at(0, 0), 2.6); tap(); out.panel = g.ui.panel; g.ui.close(); const pr = g.prices(); g.sell('yarn'); out.sold = [pr, s.coins]
+  // 2 food, luring, friends
+  s.coins += 400; g.buyFood('hay', 10); g.buyFood('hay', 5); g.tool('feed'); const w = g.flock.add('buttercup', at(-12, 13), { wool: .8 }); go(at(-12, 18), at(-12, 13)); run(.8); const d0 = T.arc(w.d, g.player.d); run(5); out.lured = [+d0.toFixed(1), +T.arc(w.d, g.player.d).toFixed(1)]
+  for (const q of [c, w]) for (let i = 0; i < 6 && !q.friend; i++) { near(q, 1.5); g.click(); run(.7) } out.friends = [c.friend, w.friend, s.food.hay, g.flock.friends.map(f => Math.round(f.love))]
+  for (let i = 0; i < 90; i++) { K.KeyW = true; run(.1); g.player.look(.02, 0) } K.KeyW = false; run(3); out.followDist = [c, w].map(q => +(T.arc(q.d, g.player.d)).toFixed(1))
+  // 3 pasture: walk in, tell them to stay, shut the gate
+  for (const q of [c, w]) { q.follow = false; q.d.copy(T.offset(T.PASTURE.d, Math.random() * 2, 1)); q.gh = undefined } out.gateAt = use('gate', at(0, 0), 1.6); tap(); run(1.5); out.gate = [H.DOORS.gate.open, s.penned]; run(60); out.stillIn = [c, w].map(q => g.flock.inPasture(q))
+  go(T.offset(S.gate.d, 0, -1.6), S.gate.d); K.KeyW = true; run(2); K.KeyW = false; out.gateBlocks = !(T.arc(g.player.d, T.PASTURE.d) < T.PASTURE.r - .3); 
+  g.setGate(true); for (const n of ['feed', 'water']) { out[n + 'At'] = use(n, T.PASTURE.d, 1.5); for (let i = 0; i < 3; i++) tap() } out.stock = JSON.stringify(s.stock); g.setGate(false); c.food = w.food = .1; c.water = w.water = .1; run(50); out.ate = [[c, w].map(q => +q.food.toFixed(2)), [c, w].map(q => +q.water.toFixed(2)), JSON.stringify(s.stock)]
+  // 4 pairing
+  c.cd = w.cd = 0; c.love = w.love = 80; c.state = w.state = 'idle'; s.food.hay = 9; const n0 = g.flock.friends.length; go(T.offset(T.PASTURE.d, 0, 1), T.PASTURE.d); for (const q of [c, w]) { q.d.copy(T.offset(T.PASTURE.d, q === c ? 1 : -1, 0)); near(q, 1.4); g.tool('feed'); run(.5); g.click(); run(.4) } out.eager = [c.eager, w.eager].map(Math.round); run(12); out.bred = [s.bred, g.flock.friends.length - n0]; run(131); out.grown = g.flock.friends.map(f => +f.age.toFixed(2))
+  // 5 toys, water, doors
+  s.coins = 2000; for (const k of ['ball', 'brush', 'chime', 'swing']) g.buyToy(k); c.love = 50; run(60); out.toyLove = +c.love.toFixed(0); g.tool('can'); s.can = 1; go(at(-9, 8), at(-9, 3), -.4); run(.5); const f0 = g.garden.data.length; g.lmb = true; run(5); g.lmb = false; out.watered = [+s.can.toFixed(2), g.garden.data.length - f0]; out.wellAt = use('well', at(0, 0), 1.7); tap(); out.can = s.can
+  out.millAt = use('door_mill', at(0, 0), 1.5); tap(); out.millLocked = H.DOORS.mill.open; s.key = true; use('door_mill', at(0, 0), 1.5); tap(); run(1.5); out.mill = [H.DOORS.mill.open, s.mill]; K.KeyW = true; run(1.2); K.KeyW = false; out.inMill = [g.at, +T.arc(g.player.d, T.WINDMILL).toFixed(1)]
+  const inB = (x, z) => new THREE.Vector3(x, 0, z).applyMatrix4(S.barn.m).normalize(); go(inB(0, 5), inB(0, 0)); K.KeyW = true; run(1.6); K.KeyW = false; out.inBarn = +T.arc(g.player.d, inB(0, 0)).toFixed(1); for (const n of ['bench', 'nest', 'bed']) out[n] = use(n, inB(.2, .3), 1.3)
+  s.hour = 21; use('bed', inB(.2, .3), 1.3); tap(); run(3); out.slept = [s.hour, s.day]; g.buyEgg(); use('nest', inB(.2, .3), 1.3); tap(); run(30); out.hatched = s.hatched
+  // 6 neglect
+  const n = g.flock.friends[0]; s.stock.feed = s.stock.water = 0; n.food = n.water = 0; n.love = 30; const nm = n.name; n.d.copy(at(3, 1)); go(at(0, 0), at(0, -5)); for (let i = 0; i < 200 && n.friend; i++) { n.food = n.water = 0; run(1, 1 / 15) } out.neglected = [nm, n.friend]
+  for (const k in s.up) g.upgrade(k); g.buyDye('sky'); g.whistle(); s.hour = 22; run(4); g.store(); out.save = JSON.parse(localStorage.getItem('cloud-sheep-save-v1'))?.flock.length
+  let stuck = 0; const p = g.player; go(at(0, 0), at(0, -5)); for (let i = 0; i < 600; i++) { K.KeyW = K.ShiftLeft = true; if (i % 40 === 0) p.look(Math.random() * 1.6 - .8, 0); run(.1); if (T.riverSD(p.d.x, p.d.y, p.d.z) < .2 && !T.bridgeAt(p.d, .1)) stuck++ } K.KeyW = K.ShiftLeft = false; out.inWater = stuck; out.nan = g.flock.list.filter(q => !isFinite(q.d.x + q.y)).length; out.sheepInWater = g.flock.list.filter(q => !q.friend && T.riverSD(q.d.x, q.d.y, q.d.z) < 0 && !T.bridgeAt(q.d)).length; out.step = s.step
+  out.bridges = T.BRIDGES.map(b => { go(b.a, b.b); K.KeyW = true; let ok = false; for (let i = 0; i < 80; i++) { run(.05); if (T.arc(p.d, b.b) < .5) ok = true } K.KeyW = false; return ok }); g.frozen = false; s.hour = 7; const h0 = s.hour; run(20); out.clock = +(s.hour - h0).toFixed(2); return out
 }
 window.bagN = () => Object.values(game.state.bag).reduce((a, b) => a + b.n, 0)
+
+// a row of sheep standing in front of you: line(['cotton','blush'], x, z)
+window.line = (ids, x = -8, z = 1.5, o = {}) => { game.flock.list.forEach(s => { if (s.rig) s.rig.root.visible = false; game.scene.remove(s.rig?.root) }); game.flock.list = []; const l = ids.map((id, i) => { const s = game.flock.add(id, at(x + (i - (ids.length - 1) / 2) * (o.gap || 1.7), z), { wool: .9, ...o }); s.t = 99; s.f.copy(at(x + 1.5, z + 6)).sub(s.d).normalize(); return s }); return l }
+window.hud = (v) => { document.querySelector('#hud').style.display = v ? '' : 'none'; game.tools.root.visible = !!v }

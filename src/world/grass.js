@@ -1,13 +1,13 @@
 // Short lawn. No per-blade data: each draw covers N tiles x M blades and the vertex shader
 // works out where every blade goes from gl_InstanceID, so the whole planet can be covered for free.
 import * as THREE from 'three'
-import { V3, patch, U, GLSL_NOISE } from '../core/util.js'
+import { V3, patch, U, GLSL_NOISE, glsl } from '../core/util.js'
 import { R, terrainTex, FACE_GLSL, faceDir, GRASS_COLOR } from './terrain.js'
 
-const TILES = 14, MAXT = 90
+const TILES = 18, MAXT = 110
 const LODS = [ // blades per tile, vertical segments, distance range
-  { n: 13500, seg: 4, near: 0, far: 9 },
-  { n: 5200, seg: 2, near: 9, far: 20 },
+  { n: 7800, seg: 3, near: 0, far: 9 },
+  { n: 4300, seg: 2, near: 9, far: 20 },
   { n: 1700, seg: 1, near: 20, far: 40 },
 ]
 export const HEIGHT = 0.17
@@ -43,10 +43,10 @@ export function buildGrass(quality = 1) {
         float rank=fb/uFull, dn=dens(dist);
         float keep=smoothstep(dn,dn*.86,rank);
         float edge=(vnoise(D*210.)-.5)*.22;
-        keep*=smoothstep(.0,.12,M.g+edge)*smoothstep(.28,.55,M.b);
+        float dab=(vnoise(D*150.)-.5)*.55+(vnoise(D*390.)-.5)*.35; keep*=smoothstep(-.12,.55,M.g+dab*.75-(h.w-.5)*.35)*smoothstep(.35,1.0,M.b+dab*.9);
         float clump=vnoise(D*34.);
         float H=${HEIGHT}*(.62+.55*h.z)*(.72+.62*clump)*mix(.26,1.,gz)*keep*(1.+.35*smoothstep(12.,34.,dist));
-        float W=.0098*(.75+.5*h.w)*inversesqrt(max(dn,.05))*keep;
+        float W=.0215*(.75+.5*h.w)*inversesqrt(max(dn,.05))*keep;
         // blades lie in combed drifts that curl slowly across the hills
         vec3 e1=normalize(cross(D,vec3(.21,.13,.97))), e2=cross(D,e1); float an=vnoise(D*11.)*9.5+vnoise(D*31.+5.)*2.6+(h.x-.5)*2.5; vec3 fwd=e1*cos(an)+e2*sin(an); vec3 side=cross(fwd,D);
         float y=position.y;
@@ -57,16 +57,15 @@ export function buildGrass(quality = 1) {
         vec3 bend=(fwd*(.62+.55*h.y)+wdir*(gust*.9+fl*.22)*uWind)*y*y*H;
         vec3 away=root-uPlayer; float pr=length(away); bend+=(away/max(pr,.01))*smoothstep(.6,.05,pr)*H*y*.7;
         gP=root+side*position.x*W*(1.-y*y*.8)+bend+D*(H*y*(1.-.18*lean*y));
-        gN=normalize(D+side*position.x*.16-fwd*.30*y+fwd*.10);
+        gN=normalize(D+side*position.x*.05+fwd*.05);
         objectNormal=gN; vY=y;
         vec3 gt=grassTone(D,gz);
-        float far=smoothstep(6.,26.,dist); vCol=mix(gt*mix(.34,.70,far),gt*1.22+vec3(.070,.078,.022),pow(y,1.25))*(.90+.2*h.w)*(.86+gust*.30*uWind);
+        float far=smoothstep(6.,26.,dist); vec3 lt=mix(gt*1.05,${glsl('#eef45e')},.16+.34*h.w*h.w); vCol=mix(gt*mix(.70,.92,far),lt,pow(y,1.05))*(.93+.12*h.y)*(.92+gust*.17*uWind);
       }`,
       begin: 'transformed=gP;',
       fpars: 'varying vec3 vCol; varying float vY; uniform vec3 uSunCol,uSunDir;',
       color: 'diffuseColor.rgb=vCol;', fnormal: 'normal=normalize(vNormal);',
-      // light glowing through the tips
-      end: '{ vec3 sv=normalize((viewMatrix*vec4(uSunDir,0.)).xyz), vv=normalize(vViewPosition); float back=pow(max(dot(vv,-sv),0.),4.); float sh=pow(max(dot(reflect(-sv,normal),vv),0.),14.); outgoingLight+=uSunCol*vY*vY*(vCol*(.05+back*.45)+vec3(.10,.12,.05)*sh*.35); }',
+      end: '{ vec3 sv=normalize((viewMatrix*vec4(uSunDir,0.)).xyz); float back=pow(max(dot(normalize(vViewPosition),-sv),0.),3.); outgoingLight+=vCol*uSunCol*vY*(.05+back*.32); }',
     })
     const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.receiveShadow = true; m.renderOrder = .1 + li * .02; group.add(m)
     return { m, g, n, uTiles, L }

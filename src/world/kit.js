@@ -2,32 +2,26 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import { patch, U, GLSL_NOISE, rng } from '../core/util.js'
+import { patch, U, GLSL_NOISE, rng, harmonize } from '../core/util.js'
 
-// bump from any height value 'gH' the colour code leaves behind
-const BUMP = (k) => `{ vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition); float hx=dFdx(gH),hy=dFdy(gH); vec3 r1=cross(py,normal),r2=cross(normal,px); float dt=dot(px,r1); normal=normalize(abs(dt)*normal-sign(dt)*(hx*r1+hy*r2)*${k}); }`
+// Finishes are all matte. Each surface gets a slow warm-cool wash like gouache, and wood gets a few brushed grain lines.
 const INST = `vO=position; vG=grain;
 #ifdef USE_INSTANCING
  vO=position*length(instanceMatrix[0].xyz)+instanceMatrix[3].xyz*7.;
 #endif`
-const base = (key, color, bump, extra = '') => ({ key, uniforms: {}, pars: 'attribute vec4 grain; varying vec3 vO; varying vec4 vG;', begin: INST, fpars: `varying vec3 vO; varying vec4 vG; ${GLSL_NOISE} float gH;`, color, fnormal: bump ? BUMP(bump) : '', end: extra })
-const FADE = 'float fw=length(fwidth(vO)); float f1=1.-smoothstep(.2,.7,fw*60.), f2=1.-smoothstep(.2,.7,fw*190.);'
-const std = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, ...o })
-export const MATS = {
-  matte: patch(std({ roughness: 0.84, envMapIntensity: 0.5 }), base('matte', `{ ${FADE} float n=fbm(vO*6.), m=mix(.5,vnoise(vO*60.),f1), k=mix(.5,vnoise(vO*190.),f2); diffuseColor.rgb*=.80+.22*n+.12*m+.10*k; gH=n*.3+m*.18+k*.08; }`, '.010')),
-  // boards: long fibres, a few knots, worn lighter edges, each plank its own shade
-  wood: patch(std({ roughness: 0.74, envMapIntensity: 0.5 }), base('wood', `{ ${FADE} vec3 q=vG.xyz+vG.w*17.; float wob=vnoise(q*vec3(3.,1.1,3.))*2.2; float rr=(q.x*15.+q.z*9.+wob*2.4+vnoise(q*vec3(9.,.6,9.))*2.); float rings=.5+.5*sin(rr*3.1416); rings=mix(rings,vnoise(vec3(q.x*22.,q.y*1.1,q.z*22.)),.45);
-      float fib=mix(.5,vnoise(vec3(q.x*95.,q.y*3.2,q.z*95.)),f1), fine=mix(.5,vnoise(vec3(q.x*240.,q.y*9.,q.z*240.)),f2); float kn=smoothstep(.16,.03,length(vec2(fract(q.y*.55+vG.w*3.)-.5,(q.x+q.z)*2.2-.1)));
-      vec3 c=diffuseColor.rgb; float l=dot(c,vec3(.33)); float g=rings*.55+fib*.32+fine*.13; c*=.56+.84*g; c=mix(c,c*vec3(.60,.52,.50),kn*.75); c=mix(c,c*vec3(1.12,1.02,.88),smoothstep(.55,.8,rings)*.35); diffuseColor.rgb=c; gH=fib*.42+rings*.25+fine*.16-kn*.2; }`, '.012')),
-  plaster: patch(std({ roughness: 0.92, envMapIntensity: 0.4 }), base('plaster', `{ ${FADE} float n=fbm(vO*1.7), m=fbm(vO*9.), s=mix(.5,vnoise(vO*48.),f1); vec3 c=diffuseColor.rgb; c*=.80+.20*n+.12*m; c=mix(c,c*vec3(.93,.86,.74),smoothstep(.45,.7,n)*.6); diffuseColor.rgb=c; gH=m*1.1+s*.30; }`, '.030')),
-  stone: patch(std({ roughness: 0.88, envMapIntensity: 0.45 }), base('stone', `{ ${FADE} float n=fbm(vO*3.2), m=fbm(vO*14.), s=mix(.5,vnoise(vO*60.),f1), t=mix(.5,vnoise(vO*190.),f2); vec3 c=diffuseColor.rgb; c*=.60+.42*n+.26*m+.18*s+.10*t; c=mix(c,c*vec3(.52,.50,.48),smoothstep(.66,.74,s)*.45*f1); c=mix(c,min(c*1.45,vec3(.9)),smoothstep(.70,.80,t)*.4*f2); c=mix(c,c*vec3(1.08,1.0,.86),smoothstep(.5,.7,n)*.5); diffuseColor.rgb=c; gH=n*.9+m*.65+s*.22+t*.10; }`, '.022')),
-  gloss: patch(std({ roughness: 0.22, metalness: 0.0, envMapIntensity: 1.15 }), base('gloss', `{ float n=fbm(vO*4.); diffuseColor.rgb*=.93+.14*n; gH=0.; }`, '')),
-  satin: patch(std({ roughness: 0.46, envMapIntensity: 0.8 }), base('satin', `{ ${FADE} float n=fbm(vO*7.), m=mix(.5,vnoise(vO*60.),f1); diffuseColor.rgb*=.86+.18*n+.09*m; gH=n*.2+m*.08; }`, '.006')),
-  metal: patch(std({ roughness: 0.28, metalness: 0.8, envMapIntensity: 1.4 }), base('metal', `{ float n=fbm(vO*9.); diffuseColor.rgb*=.88+.24*n; gH=0.; }`, '')),
-  glow: std({ roughness: 0.6 }),
+const RIM = '{ float rm=1.-max(dot(normalize(vViewPosition),normal),0.); outgoingLight+=diffuseColor.rgb*uRim*rm*rm*rm*.38; }'
+const paint = (key, extra = '') => ({ key, uniforms: { uRim: U.uRim }, pars: 'attribute vec4 grain; varying vec3 vO; varying vec4 vG;', begin: INST, fpars: `varying vec3 vO; varying vec4 vG; uniform vec3 uRim; ${GLSL_NOISE}`, end: RIM,
+  color: `{ float wa=vnoise(vO*1.9)*.6+vnoise(vO*5.3+3.)*.4; vec3 c=diffuseColor.rgb; c=mix(c*vec3(.86,.87,.97),c*vec3(1.09,1.05,.97),smoothstep(.25,.75,wa)); ${extra} diffuseColor.rgb=c; }` })
+const lam = (o) => new THREE.MeshLambertMaterial({ vertexColors: true, ...o })
+const matte = patch(lam(), paint('matte'))
+export const MATS = { matte, plaster: matte, gloss: matte, satin: matte, metal: matte,
+  wood: patch(lam(), paint('wood', `vec3 q=vG.xyz+vG.w*17.; float g=vnoise(vec3(q.x*15.+vnoise(q*vec3(3.,1.,3.))*1.6,q.y*1.0,q.z*15.)); float fd=1.-smoothstep(.02,.10,length(fwidth(vO))); c*=1.-.17*smoothstep(.52,.74,g)*fd; c*=.95+.10*vG.w;`)),
+  stone: patch(lam(), paint('stone', `float m=vnoise(vO*7.); c*=.93+.13*smoothstep(.35,.65,m); c=mix(c,c*vec3(.90,1.02,.84),smoothstep(.55,.8,vnoise(vO*3.1+9.))*.6);`)),
+  glow: lam(),
+  ink: new THREE.MeshBasicMaterial({ vertexColors: true }), // eyes: the same soft black in any light
 }
 // windows and lanterns wake up at night
-MATS.glow.onBeforeCompile = (s) => { s.uniforms.uNight = U.uNight; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.5,1.0,.45)*(.10+uNight*2.6);') }
+MATS.glow.onBeforeCompile = (s) => { s.uniforms.uNight = U.uNight; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.45,1.0,.52)*(.12+uNight*1.9);') }
 
 const _c = new THREE.Color(), r = rng(5)
 export class Kit {
@@ -45,7 +39,7 @@ export class Kit {
     const m = this.top.clone().multiply(mtx(p, rot, s)); g.applyMatrix4(m)
     if (m.determinant() < 0) { const P = g.attributes.position, N = g.attributes.normal; for (let i = 0; i < P.count; i += 3) for (const A of [P, N]) for (const f of ['X', 'Y', 'Z']) { const t = A['get' + f](i); A['set' + f](i, A['get' + f](i + 1)); A['set' + f](i + 1, t) } }
     if (!g.attributes.color) {
-      _c.set(color); if (vary) _c.multiplyScalar(1 + (r() * 2 - 1) * vary)
+      _c.copy(harmonize(color)); if (vary) _c.multiplyScalar(1 + (r() * 2 - 1) * vary)
       const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = _c.r; a[i * 3 + 1] = _c.g; a[i * 3 + 2] = _c.b }
       g.setAttribute('color', new THREE.BufferAttribute(a, 3))
     }

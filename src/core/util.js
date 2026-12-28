@@ -1,5 +1,9 @@
 import * as THREE from 'three'
 
+// Every surface in the game shares one soft, hand-painted light response: a broad lit side, a gentle
+// turn, a coloured shade side. No shiny highlights anywhere.
+THREE.ShaderChunk.lights_lambert_pars_fragment = THREE.ShaderChunk.lights_lambert_pars_fragment.replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );', 'float dotNL = smoothstep( -.12, .78, dot( geometryNormal, directLight.direction ) );')
+
 export const V3 = THREE.Vector3
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 export const lerp = (a, b, t) => a + (b - a) * t
@@ -65,8 +69,20 @@ export function patch(mat, o) {
   return mat
 }
 
+/** pull any colour into the shared storybook palette: calmer, a touch lighter, a little warm */
+const _h = {}, _hc = new THREE.Color()
+export function harmonize(col) {
+  _hc.set(col).getHSL(_h, THREE.SRGBColorSpace); let { h, s, l } = _h
+  if (s > .5 && (h < .035 || h > .965)) h = ((h + .018) % 1)          // fire-engine red -> warm coral red
+  if (h > .5 && h < .62) h = lerp(h, .535, .35)                       // toy blue -> soft teal
+  s = Math.min(.70, s * .84); l = l > .9 ? lerp(l, .93, .6) : lerp(l, .58, .13)
+  const o = new THREE.Color().setHSL(h, s, l, THREE.SRGBColorSpace); return o.lerp(_hc.set('#ffe6c2'), l > .9 ? .16 : .07)
+}
+/** sRGB hex as a GLSL linear colour */
+export const glsl = (hex) => { const c = new THREE.Color(hex); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})` }
+
 /** Shared uniforms every shader can read */
 export const U = {
   uTime: { value: 0 }, uPlayer: { value: new V3(0, 42, 0) }, uSunDir: { value: new V3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) },
-  uNight: { value: 0 }, uWind: { value: 1 },
+  uNight: { value: 0 }, uWind: { value: 1 }, uSkyCol: { value: new THREE.Color(.6, .8, .9) }, uRim: { value: new THREE.Color(.7, .75, .9) },
 }
