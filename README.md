@@ -40,9 +40,8 @@ Then open the address it prints. `npm run build` makes a static site in `dist/`.
 
 A day lasts about fourteen minutes. Progress saves in the browser.
 
-## Plant Lab
-
-Open it from the title screen. See all 20 trees, 19 bushes and the flowers up close, at any time of day, walk among them, and choose which ones grow in your world.
+## Design Lab
+Open it from the title screen, the pause menu, or by adding `#lab` to the address. Pick a tree, bush or flower and its seven versions stand side by side. **Use this** puts a version in your world, and you can pick more than one. **Copy my picks** gives you a short list to share.
 
 ## Putting it online
 

@@ -78,7 +78,7 @@ export class Game {
   applySettings() { const s = this.state.set; this.sound.setVol('music', s.music); this.sound.setVol('sfx', s.sfx) }
   store() { const s = this.state; if (this.wiped) return; if (this.mode === 'play') s.at = this.spotNow(); s.garden = this.garden.data; const n = (v) => +v.toFixed(3); s.flock = this.flock.friends.map(f => ({ id: f.id, name: f.name, dye: f.dye, wool: n(f.wool), age: f.age, follow: f.follow, hearts: f.hearts, love: n(f.love), food: n(f.food), water: n(f.water), d: f.d.toArray().map(v => +v.toFixed(5)) })); save(s) }
   /** grow the whole planet again after a visit to the Plant Lab */
-  replant() { this.scene.remove(this.flora); this.flora.traverse(o => { if (o.isInstancedMesh) { o.geometry.dispose(); o.dispose() } }); this.flora = buildFlora(1); this.scene.add(this.flora); this.sceneT = -1 }
+  replant() { this.scene.remove(this.flora); this.flora.traverse(o => { if (o.isInstancedMesh) { o.geometry.dispose(); o.dispose() } }); this.flora = buildFlora(1); const G = this.garden; this.scene.remove(G.root); for (const l of G.l) { l.m.geometry.dispose(); l.m.dispose() } this.garden = new Garden(G.data); this.scene.add(this.flora, this.garden.root); this.sceneT = -1 }
   async openLab() { const { Lab } = await import('../ui/lab.js'); this.ui.title(false); new Lab(this).open() }
   reset() { this.wiped = true; wipe(); location.reload() }
   after(t, fn) { this.tickers.push({ t, fn }) }
@@ -236,7 +236,7 @@ export class Game {
     if (this.mode === 'play') { ui.tick(dt); this.hints() }
     const u = this.post.grade.uniforms; u.uBlur.value = damp(u.uBlur.value, ui.isOpen ? 1 : 0, 10, dt)
   }
-  labStep(dt) { const t = this.t, s = this.state, at = this.lab.step(dt); this.sky.setHour(s.hour); this.sky.update(dt, at); U.uPlayer.value.copy(this.lab.walking ? at : _a.set(0, 999, 0)); U.uWind.value = .75 + .35 * Math.sin(t * .31); this.critters.update(dt, this.player, SPOT.fire, null); this.motes.update(dt); if (this.lab.walking) this.nature(dt); T.regrow(1) }
+  labStep(dt) { const t = this.t, s = this.state, at = this.lab.step(dt); this.sky.setHour(s.hour); this.sky.update(dt, at); this.scene.fog.density *= .4; U.uPlayer.value.copy(this.lab.walking ? at : _a.set(0, 999, 0)); U.uWind.value = .75 + .35 * Math.sin(t * .31); this.critters.update(dt, this.player, SPOT.fire, null); this.motes.update(dt); if (this.lab.walking) this.nature(dt); T.regrow(1) }
   /** leaves you push through and water you wade through */
   nature(dt) {
     const p = this.player, moving = p.speed > .5; let deep = 0; if (!this.lab) for (const b of this.flora.userData.bushes) { if (b.d.dot(p.d) < .9996) continue; const l = arc(b.d, p.d); if (l < b.r + .2) deep = Math.max(deep, 1 - l / (b.r + .3)) } else for (const q of Object.values(this.lab.items)) if (q.kind === 'bush' && arc(q.d, p.d) < .75) deep = 1

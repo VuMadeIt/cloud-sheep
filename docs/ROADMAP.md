@@ -25,10 +25,12 @@ Each item can be pasted into a fresh Claude Code session on its own.
 - [x] **17. Woolworld.** Name, logos, icon, thumbnails, new type and stitched interface.
 - [x] **18. Sky from below.** Clouds rebuilt in 3D on a curved layer.
 - [x] **19. Plant catalogue and Plant Lab.** 20 trees, 19 bushes, groves per region.
+- [x] **19b. Design Lab.** Replaced the catalogue with 6 trees, 6 bushes and 6 flowers, seven versions of each, picked side by side.
 - [x] **20. Freedom.** Empty hands, walk through bushes, wade rivers, readable region stones.
 - [x] **21. Balance pass.** Price curve, trough portions, off-screen care, slower pasture lambs.
 
 ## Up next
+- [ ] **21b. Design round two.** Take the owner's picks from the Design Lab, set them as `DEFAULT`, and make new versions around the ones they liked. Then do the same for sheep, props and buildings if wanted.
 - [ ] **22. Real-machine tuning.** Play for ten minutes on the owner's laptop. Note anything that feels too slow, too dear or too easy. Adjust `state.js` prices and `flock.js` growth and love rates.
 - [ ] **23. More villagers.** One per region with a line of dialogue, a small request and a shelf of one special item. Reuse the `bramble()` pattern in `homestead.js`.
 - [ ] **24. Decorating.** Buy fences, lamps, flower beds and place them in the yard.

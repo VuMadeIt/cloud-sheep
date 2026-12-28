@@ -27,7 +27,7 @@ export class UI {
       <div class="br"><svg viewBox="0 0 74 74"><circle cx="37" cy="37" r="35" fill="var(--pill)"/><circle cx="37" cy="37" r="28" fill="none" stroke="#e6d5b6" stroke-width="6"/><circle id="ring" cx="37" cy="37" r="28" fill="none" stroke="#e58a72" stroke-width="6" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 37 37)"/></svg><div id="bagp"></div></div>
       <div id="sheep" class="pill"></div><div id="hint"></div><div id="toasts" role="status"></div></div><div id="night"></div>
     <div id="veil"></div>
-    <div id="title"><div><h1><img src="${import.meta.env.BASE_URL}logo.webp" alt="Woolworld"></h1></div><div><button class="btn" disabled>Growing the grass…</button><div class="load"><i></i></div><button class="link" data-lab hidden>Visit the Plant Lab</button><p class="credit">Music: “Towball’s Crossing” by <a href="https://towball.itch.io/towballs-crossing" target="_blank" rel="noopener">Towball</a>, CC BY</p></div></div>`
+    <div id="title"><div><h1><img src="${import.meta.env.BASE_URL}logo.webp" alt="Woolworld"></h1></div><div><button class="btn" disabled>Growing the grass…</button><div class="load"><i></i></div><button class="link" data-lab hidden>Open the Design Lab</button><p class="credit">Music: “Towball’s Crossing” by <a href="https://towball.itch.io/towballs-crossing" target="_blank" rel="noopener">Towball</a>, CC BY</p></div></div>`
     document.body.append(...el.children); this.last = {}
     $('#veil').addEventListener('click', (e) => { if (e.target.id === 'veil') this.close() })
   }
@@ -106,7 +106,7 @@ export class UI {
     const g = this.g, S = g.state.set, v = this.open(`<div class="pad"><div class="head"><h2>Taking a breather</h2><button class="x" data-x aria-label="Close">✕</button></div>
       ${[['music', 'Music', 0, 1], ['sfx', 'Sounds', 0, 1], ['sens', 'Mouse speed', .3, 2.5]].map(([k, n, a, b]) => `<label class="sl"><span>${n}</span><input type="range" min="${a}" max="${b}" step=".05" value="${S[k]}" data-r="${k}"><span>${Math.round(S[k] * 100)}%</span></label>`).join('')}
       <div class="keys"><div><kbd>W A S D</kbd>walk</div><div><kbd>Shift</kbd>hurry</div><div><kbd>Space</kbd>jump</div><div><kbd>1 2 3</kbd>vacuum, water, food</div><div><kbd>4 or X</kbd>empty hands</div><div><kbd>Click</kbd>use what you hold</div><div><kbd>Right click</kbd>swap food</div><div><kbd>E</kbd>open, talk, use, pet</div><div><kbd>Hold E</kbd>follow or stay</div><div><kbd>G</kbd>whistle for friends</div><div><kbd>F</kbd>your flock</div><div><kbd>B</kbd>sheep book</div><div><kbd>M</kbd>mute music</div></div>
-      <div style="display:flex;gap:12px;margin-top:20px"><button class="btn" data-x>Keep playing</button><button class="btn alt" data-lab>Plant Lab</button><button class="btn quiet" data-w>Start over</button></div></div>`, '', 600)
+      <div style="display:flex;gap:12px;margin-top:20px"><button class="btn" data-x>Keep playing</button><button class="btn alt" data-lab>Design Lab</button><button class="btn quiet" data-w>Start over</button></div></div>`, '', 600)
     v.querySelectorAll('[data-r]').forEach(i => i.oninput = () => { S[i.dataset.r] = +i.value; i.nextElementSibling.textContent = Math.round(i.value * 100) + '%'; g.applySettings() });  this.on(v, '[data-lab]', () => { this.isOpen = false; this.panel = null; $('#veil').classList.remove('on'); $('#veil').innerHTML = ''; g.openLab() }); this.on(v, '[data-w]', (d, b) => { if (b.textContent !== 'Erase everything?') { b.textContent = 'Erase everything?'; return } g.reset() })
   }
 }
