@@ -37,22 +37,22 @@ function noiseTexture(N = 48) { // R soft value noise, G round cells
   const t = new THREE.Data3DTexture(data, N, N, N); t.format = THREE.RGFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.unpackAlignment = 1; t.needsUpdate = true; return t
 }
 
-/** a flock of cumulus: flat-bottomed heaps of round puffs, big ones low on the horizon, small ones overhead */
-const PUFFS = 26
+/** Cumulus as real heaps of round puffs, all resting on one curved layer of air above the planet. Whatever way you
+ *  look, perspective does the rest: round pale undersides overhead, towering sides near the horizon. */
+const PUFFS = 34, CURVE = 14
 function cloudField() {
-  const r = rng(31), out = [], D = Math.PI / 180
-  const add = (az, el, w, h) => {
-    const dir = new V3(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)), puffs = [], lump = r() * 9
-    const top = (x) => h * Math.max(0, 1 - Math.abs(x) ** 2.4) * (.62 + .38 * Math.sin(x * 3.1 + lump) + .18 * Math.sin(x * 7 + lump * 2))
-    for (let i = 0; i < PUFFS; i++) {
-      const base = i < 9, x = base ? (i / 8 * 2 - 1) * .92 : (r() * 2 - 1) * .78, H = top(x), y = base ? .02 * h : (.25 + r() * .75) * H, R = (base ? .30 : lerp(.33, .17, y / h)) * h * (.8 + r() * .5) * (1 - .35 * Math.abs(x) ** 2)
-      puffs.push([x * w * .5, y + R * (base ? .35 : 0), Math.max(R, h * .09), (r() - .25) * R * 1.3])
-    } out.push({ dir, bound: Math.cos(Math.min(1.2, Math.hypot(w * .5, h) * 1.25)), base: 0, h, puffs })
+  const r = rng(47), out = [], centers = []
+  for (let i = 0; i < 6000 && out.length < 62; i++) {
+    const k = out.length, far = k > 17, d = k > 40 ? 6.5 + r() * 3 : far ? 2.9 + r() * 3.6 : Math.sqrt(r()) * 2.9, a = r() * 6.2832, W = k > 40 ? .9 + r() * 1.0 : far ? .50 + r() * .55 : .16 + r() ** 1.4 * .42, x = Math.cos(a) * d, z = Math.sin(a) * d
+    if (centers.some(c => Math.hypot(c[0] - x, c[1] - z) < (c[2] + W) * (k > 40 ? .72 : far ? 1.0 : 1.35))) continue; centers.push([x, z, W])
+    const pos = new V3(x, Math.sqrt((CURVE + 1) ** 2 - x * x - z * z) - CURVE, z), puffs = [], el = .5 + r() * .45, ya = r() * 6.28, n0 = 11, tall = .55 + r() * .5
+    for (let j = 0; j < PUFFS; j++) {
+      if (j < n0) { const q = j * 2.39996 + r() * .8, l = Math.sqrt((j + .5) / n0) * (.6 + r() * .42), R = W * (.24 + r() ** 1.4 * .26) * (1.25 - .5 * l), X = Math.cos(q) * l * W, Z = Math.sin(q) * l * W * el; puffs.push([X * Math.cos(ya) - Z * Math.sin(ya), R * .30, X * Math.sin(ya) + Z * Math.cos(ya), R]) }
+      else { // billow out of an earlier puff, mostly upward and toward the middle
+        const P = puffs[Math.floor(r() ** 1.3 * Math.min(j, n0 + 14))], v = new V3(r() - .5 - P[0] / W * .45, .28 + r() * tall, r() - .5 - P[2] / W * .45).normalize(), R = P[3] * (.62 + r() * .26); puffs.push([P[0] + v.x * P[3] * .8, P[1] + v.y * P[3] * .8, P[2] + v.z * P[3] * .8, R]) } }
+    const top = Math.max(...puffs.map(q => Math.hypot(...q.slice(0, 3)) + q[3] * 1.25)); out.push({ pos, W, bound: Math.cos(Math.min(1.45, Math.asin(Math.min(.99, top / pos.length())))), puffs })
   }
-  for (let i = 0; i < 9; i++) add((i + r() * .5) / 9 * 6.2832, (-9 + r() * 5) * D, (30 + r() * 20) * D, (11 + r() * 12) * D)
-  for (let i = 0; i < 7; i++) add((i + r() * .7) / 7 * 6.2832 + .3, (12 + r() * 14) * D, (17 + r() * 12) * D, (6 + r() * 5) * D)
-  for (let i = 0; i < 4; i++) add((i + r() * .7) / 4 * 6.2832, (42 + r() * 16) * D, (12 + r() * 9) * D, (5 + r() * 3) * D)
-  return out
+  return out.sort((a, b) => b.pos.length() - a.pos.length()) // far to near
 }
 
 export class Sky {
@@ -62,21 +62,23 @@ export class Sky {
     const F = cloudField(), n = F.length, data = new Float32Array(PUFFS * n * 4); F.forEach((c, i) => c.puffs.forEach((p, j) => data.set(p, (i * PUFFS + j) * 4)))
     const tex = new THREE.DataTexture(data, PUFFS, n, THREE.RGBAFormat, THREE.FloatType); tex.needsUpdate = true
     this.rt = new THREE.WebGLCubeRenderTarget(size, { generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, type: THREE.UnsignedByteType })
-    this.bakeMat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms: { uP: { value: tex }, uN: { value: this.noise }, uFace: { value: 0 }, uC: { value: F.map(c => new THREE.Vector4(c.dir.x, c.dir.y, c.dir.z, c.bound)) }, uH: { value: F.map(c => c.h) } },
+    this.bakeMat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms: { uP: { value: tex }, uN: { value: this.noise }, uFace: { value: 0 }, uC: { value: F.map(c => new THREE.Vector4(c.pos.x, c.pos.y, c.pos.z, c.bound)) }, uH: { value: F.map(c => c.W) } },
       vertexShader: 'out vec2 v; void main(){ v=position.xy; gl_Position=vec4(position.xy,0.,1.); }',
       fragmentShader: /* glsl */`precision highp float; precision highp sampler3D; in vec2 v; out vec4 o; uniform sampler2D uP; uniform sampler3D uN; uniform int uFace; uniform vec4 uC[${n}]; uniform float uH[${n}];
         vec3 faceDir(int f, vec2 c){ if(f==0) return vec3(1.,-c.y,-c.x); if(f==1) return vec3(-1.,-c.y,c.x); if(f==2) return vec3(c.x,1.,c.y); if(f==3) return vec3(c.x,-1.,-c.y); if(f==4) return vec3(c.x,-c.y,1.); return vec3(-c.x,-c.y,-1.); }
-        float cell(vec2 p,float z){ return textureLod(uN,vec3(p,z),0.).g; }
-        void main(){ vec3 d=normalize(faceDir(uFace,v)); vec3 N=vec3(0.); float T=0.,A=0.,AO=1.;
-          for(int c=0;c<${n};c++){ vec3 cd=uC[c].xyz; float k=dot(d,cd); if(k<uC[c].w) continue;
-            vec3 rt=normalize(cross(vec3(0.,1.,0.),cd)), up=cross(cd,rt); vec2 p=vec2(dot(d,rt),dot(d,up))/k; float h=uH[c], z0=float(c)*.37;
-            // small lumps ride on the big ones, like cauliflower
-            vec2 q=p/h; float e=.02; float w0=cell(q*.42,z0),wx=cell((q+vec2(e,0.))*.42,z0),wy=cell((q+vec2(0.,e))*.42,z0); vec2 bump=vec2(w0-wx,w0-wy)/e; p+=(vec2(cell(q*.3+3.,z0),cell(q*.3+7.,z0+.5))-.45)*h*.10;
-            float K=9./h, sw=0., mx=-9., th=0.; vec3 nn=vec3(0.);
-            for(int i=0;i<${PUFFS};i++){ vec4 b=texelFetch(uP,ivec2(i,c),0); float R=b.z*(1.+(w0-.45)*.30); vec2 g=(p-b.xy)/R; float rr=dot(g,g); if(rr>=1.) continue; float s=sqrt(1.-rr), H=b.w+R*s; float w=exp(H*K*1.6)*smoothstep(1.,.75,rr); sw+=w; mx=max(mx,w); nn+=w*vec3(g,s); th=max(th,1.-rr); }
-            if(sw<=0.) continue; nn/=sw; nn.xy+=bump*.16; nn=normalize(nn);
-            float flat_=smoothstep(-.05*h,.10*h,p.y); th*=flat_; float ao=1.-.30*clamp(sw/mx-1.,0.,1.); ao*=mix(.62,1.,smoothstep(-.02*h,.55*h,p.y)); ao*=.82+.28*w0;
-            float a=smoothstep(.0,.10,th); vec3 wn=rt*nn.x+up*nn.y-cd*nn.z; N=mix(N,wn*ao,a); T=max(T,th); }
+        float cell(vec3 p){ return textureLod(uN,p,0.).g; }
+        void main(){ vec3 d=normalize(faceDir(uFace,v)); vec3 N=vec3(0.); float T=0.;
+          for(int c=0;c<${n};c++){ vec3 P=uC[c].xyz; if(dot(d,normalize(P))<uC[c].w) continue; float W=uH[c];
+            vec3 up=normalize(P+vec3(0.,${CURVE}.,0.)), ex=normalize(cross(vec3(.13,.2,.97),up)), ez=cross(ex,up);
+            vec3 o0=-vec3(dot(P,ex),dot(P,up),dot(P,ez)), rd=vec3(dot(d,ex),dot(d,up),dot(d,ez)); // ray in the cloud's own frame, base at y=0
+            float K=11./W, z0=float(c)*.37, sw=0., mx=0., th=0., tn=0., S=0.; vec3 nn=vec3(0.); float tp=-o0.y/rd.y;
+            for(int i=0;i<${PUFFS};i++){ vec4 b=texelFetch(uP,ivec2(i,c),0); vec3 oc=o0-b.xyz; float B=dot(oc,rd); vec3 q=oc-B*rd; float R=b.w*(.94+.18*cell((b.xyz+q)/W*.55+z0)); float dd=dot(q,q), h=R*R-dd; if(h<=0.) continue; h=sqrt(h);
+              float t0=-B-h, t1=-B+h; vec3 g; float y0=o0.y+rd.y*t0; if(y0<0.){ if(rd.y<=0.||tp>t1) continue; t0=max(t0,tp); vec3 hp=(oc+rd*t0)/R; g=normalize(vec3(hp.x,-.72,hp.z)); } else { g=(oc+rd*t0)/R; if(rd.y<0.&&tp<t1) t1=max(t0,tp); }
+              float L=clamp((t1-t0)/(R*1.25),0.,1.); float w=exp((dot(-o0,rd)-t0)*K*.8)*smoothstep(0.,.35,L); sw+=w; mx=max(mx,w); nn+=w*g; th=max(th,L); tn+=w*t0; S+=t1-t0; }
+            if(sw<=0.||th<=0.) continue; nn=normalize(nn/sw); tn/=sw; th=min(th,1.)*(1.-exp(-S/W*1.5))+.0001;
+            vec3 hp=(o0+rd*tn)/W; float e=.03,w0=cell(hp*.62+z0); vec3 bp=vec3(cell((hp+vec3(e,0.,0.))*.62+z0),cell((hp+vec3(0.,e,0.))*.62+z0),cell((hp+vec3(0.,0.,e))*.62+z0)); nn=normalize(nn-(bp-w0)/e*.075);
+            float ao=1.-.26*clamp(sw/mx-1.,0.,1.); ao*=mix(.66,1.,smoothstep(-.05,.55,hp.y)); ao*=.82+.28*w0;
+            float a=smoothstep(.0,.16,th); vec3 wn=ex*nn.x+up*nn.y+ez*nn.z; N=mix(N,wn*ao,a); T=max(T,th); }
           o=vec4(N*.5+.5,clamp(T,0.,1.)); }` })
     this.bakeScene = new THREE.Scene(); this.bakeCam = new THREE.Camera()
     const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); const q = new THREE.Mesh(tri, this.bakeMat); q.frustumCulled = false; this.bakeScene.add(q)
@@ -98,8 +100,8 @@ export class Sky {
             vec3 cc=mix(lit*1.10,horizon,.12)+sun*pow(s,4.)*.35; c=mix(c,cc,a*.88); }
           // cumulus: sculpted puffs, lit live
           if(uCu>.01){ float a=uDrift; mat2 R=mat2(cos(a),-sin(a),sin(a),cos(a)); vec3 q=d; q.xz=R*q.xz; vec3 sn=uSun; sn.xz=R*sn.xz; vec4 k=textureLod(uA,q,0.);
-            float w=textureLod(uN,q*7.,0.).g; float th=(1.-uCu)*.50, t=k.a+(w-.45)*(.22+.5*(1.-uCu))*smoothstep(.0,.25,k.a)*smoothstep(.7,.1,k.a); float al=smoothstep(th+.015,th+.085+.30*th,t);
-            if(al>.002){ vec3 m=k.xyz*2.-1.; float ao=clamp(length(m),.35,1.); m/=max(length(m),.001); float l=dot(m,sn)*.5+.5; l=smoothstep(.22,.80,l+(w-.45)*.10); float tone=l*mix(.55,1.,ao);
+            float w=textureLod(uN,q*7.,0.).g; float th=(1.-uCu)*.50, t=k.a+(w-.45)*(.22+.5*(1.-uCu))*smoothstep(.0,.25,k.a)*smoothstep(.7,.1,k.a); float al=smoothstep(th+.01,th+.15+.30*th,t);
+            if(al>.002){ vec3 m=k.xyz*2.-1.; float ao=clamp(length(m),.35,1.); m/=max(length(m),.001); float l=dot(m,sn)*.5+.5; l=smoothstep(.22,.80,l+(w-.45)*.10); float tone=l*mix(.55,1.,ao); float under=smoothstep(.15,.85,-m.y); tone=mix(tone,(.40+.55*(1.-smoothstep(.25,1.,k.a)))*mix(.72,1.06,smoothstep(.45,1.,ao))+(w-.45)*.16+.12*pow(s,3.),under*.9); // light soaks through a cloud seen from below
               vec3 cl=mix(shade,lit,smoothstep(.12,.86,tone)); cl=mix(cl,mix(shade,horizon,.5),(1.-smoothstep(-.22,.08,y))*.40); cl+=sun*pow(s,6.)*.45*(1.-k.a*.7)*(1.-uNight); c=mix(c,cl,al*smoothstep(.0,.45,uCu)); } }
           c=mix(c,fog,(.35+uMist)*smoothstep(.22-uHz,-.07-uHz,y)*.80);
           gl_FragColor=vec4(c,1.); }` })

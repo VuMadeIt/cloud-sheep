@@ -1,78 +1,11 @@
 // Trees, bushes, flowers, stepping stones, boulders, reeds: everything scattered over the planet
 import * as THREE from 'three'
-import { V3, rng, patch, U, GLSL_NOISE, noise3, clamp, lerp } from '../core/util.js'
-import { R, WATER, terrain, terrainTex, plant, PATHS, YARDS, REGIONS, WINDMILL, PASTURE, BRIDGES, offset, arc, addSolid, basisAt, normalAt, riverPoint, riverWidth, bridgeAt, heightAt, regionAt } from './terrain.js'
+import { V3, rng, noise3, clamp } from '../core/util.js'
+import { R, WATER, terrain, terrainTex, plant, PATHS, YARDS, REGIONS, WINDMILL, PASTURE, BRIDGES, offset, arc, addSolid, SOLIDS, basisAt, normalAt, riverPoint, riverWidth, bridgeAt, heightAt, regionAt } from './terrain.js'
 import { Kit, MATS, mergeGeometries } from './kit.js'
-
-/** InstancedMesh that only submits what is on this side of the planet */
-export class Scatter {
-  constructor(geo, mat, list, { shadow = false, range = 32, from = 0 } = {}) { this.near = from ? Math.cos(from / R) : 2;
-    this.list = list; this.range = Math.cos(range / R)
-    const m = this.mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length)); m.castShadow = shadow; m.receiveShadow = true; m.frustumCulled = false
-    if (list[0]?.c) list.forEach((e, i) => m.setColorAt(i, e.c)); this.update(new V3(0, 1, 0))
-  }
-  update(up, all) { let n = 0; const m = this.mesh, lim = all ? (this.hi ? 2 : -.15) : this.range, near = all ? 2 : this.near
-    for (const e of this.list) { const k = e.d.dot(up); if (k <= lim || k > near) continue; m.setMatrixAt(n, e.m); if (e.c) m.setColorAt(n, e.c); n++ }
-    m.count = n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.visible = n > 0 }
-}
-
-const leafMat = (key, sway, glow) => patch(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), {
-  key: 'leaf' + key, uniforms: U, pars: 'uniform float uTime,uWind; attribute float sway; varying float vS; varying vec3 vL;',
-  begin: `vS=sway; vL=position; { vec4 o=vec4(0.,0.,0.,1.);
-    #ifdef USE_INSTANCING
-      o=instanceMatrix*o;
-    #endif
-    float ph=dot(o.xyz,vec3(.7,.9,.5)); float a=sin(uTime*1.25+ph)*.6+sin(uTime*2.3+ph*1.7)*.3; float f=sin(uTime*5.+position.x*9.+position.y*7.+ph)*.35;
-    transformed+=vec3(a+f*.35,f*.2,a*.6-f*.3)*sway*${sway.toFixed(3)}*uWind; }`,
-  color: `gH=0.; if(vS<.01){ float fw=length(fwidth(vL)); float f1=1.-smoothstep(.2,.7,fw*70.); float w=vnoise(vL*vec3(4.,1.5,4.))*2.; float cr=vnoise(vec3(vL.x*17.+w,vL.y*2.6,vL.z*17.+w)), fi=mix(.5,vnoise(vec3(vL.x*62.,vL.y*8.,vL.z*62.)),f1); diffuseColor.rgb*=.90+.14*smoothstep(.40,.62,cr); gH=0.; }`,
-  fnormal: 'normal=normalize(vNormal);', fpars: `uniform vec3 uSunCol,uSunDir; varying float vS; varying vec3 vL; float gH; ${GLSL_NOISE}`, end: `if(vS>.01){ vec3 sv=normalize((viewMatrix*vec4(uSunDir,0.)).xyz); float back=pow(max(dot(normalize(vViewPosition),-sv),0.),3.); outgoingLight+=diffuseColor.rgb*uSunCol*(${(glow*.6).toFixed(2)}+back*.26)*mix(vec3(1.),vec3(1.12,1.05,.7),back); }` })
-export const LEAF = leafMat('tree', 0.075, 0.09), PETAL = leafMat('flower', 0.05, 0.10)
-
-const colorAttr = (g, fn) => { const p = g.attributes.position, a = new Float32Array(p.count * 3), c = new THREE.Color(); for (let i = 0; i < p.count; i++) { fn(c, p.getX(i), p.getY(i), p.getZ(i), i); a.set([c.r, c.g, c.b], i * 3) } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g }
-const swayAttr = (g, fn) => { const p = g.attributes.position, a = new Float32Array(p.count); for (let i = 0; i < p.count; i++) a[i] = fn(p.getX(i), p.getY(i), p.getZ(i)); g.setAttribute('sway', new THREE.BufferAttribute(a, 1)); return g }
-
-/** fluffy leaf-card crown on a set of blobs: [x,y,z,r] */
-export function crown(blobs, n, size, pal, r, lite = false) {
-  const P = [], N = [], C = [], S = [], c = new THREE.Color(), dark = new THREE.Color(pal[0]), mid = new THREE.Color(pal[1]), hi = new THREE.Color(pal[2])
-  const tot = blobs.reduce((s, b) => s + b[3] ** 2, 0), cy = blobs.reduce((s, b) => s + b[1] * b[3], 0) / blobs.reduce((s, b) => s + b[3], 0), ctr = new V3(0, cy, 0)
-  const y0 = Math.min(...blobs.map(b => b[1] - b[3])), y1 = Math.max(...blobs.map(b => b[1] + b[3]))
-  const d = new V3(), p = new V3(), a = new V3(), b2 = new V3(), nn = new V3(), q = new V3()
-  for (const b of blobs) {
-    const cnt = Math.round(n * b[3] ** 2 / tot)
-    for (let i = 0; i < cnt; i++) {
-      const u = (i + .5) / cnt * 2 - 1, th = i * 2.399963 + r() * .5, s = Math.sqrt(1 - u * u); d.set(s * Math.cos(th), u, s * Math.sin(th))
-      const k = b[3] * (0.90 + r() * .2); p.set(b[0], b[1], b[2]).addScaledVector(d, k)
-      if (blobs.some(o => o !== b && p.distanceToSquared(q.set(o[0], o[1], o[2])) < (o[3] * .82) ** 2)) continue
-      nn.copy(p).sub(ctr).normalize().multiplyScalar(.9).add(d).normalize()
-      a.set(r() - .5, r() - .5, r() - .5).cross(d).normalize(); b2.crossVectors(d, a).normalize().addScaledVector(d, r() * .9 - .1).normalize()
-      const sz = size * (.75 + r() * .6), t = clamp((p.y - y0) / (y1 - y0)); c.copy(dark).lerp(mid, clamp(t * 1.35 + d.y * .3 + .05)).lerp(hi, clamp(t * 1.1 + d.y * .55 - .66 + (r() - .5) * .16)).multiplyScalar((.965 + r() * .07) * (.84 + .16 * clamp(d.y * .8 + .75)))
-      // a cupped oval leaf: base, two pairs of sides, tip
-      const cup = .16 * sz, v = [[0, -.52, 0], [-.46, -.22, .6], [.46, -.22, .6], [-.44, .30, .6], [.44, .30, .6], [0, .60, 0]].map(([x, y, h]) => p.clone().addScaledVector(a, x * sz).addScaledVector(b2, y * sz).addScaledVector(d, h * cup))
-      const tipc = c.clone().multiplyScalar(1.03), bc = c.clone().multiplyScalar(.95), cs = [bc, c, c, c, c, tipc]
-      for (const k of lite ? [0, 2, 1, 1, 2, 5] : [0, 2, 1, 1, 2, 3, 3, 2, 4, 3, 4, 5]) { const o = v[k], q2 = cs[k]; P.push(o.x, o.y, o.z); N.push(nn.x, nn.y, nn.z); C.push(q2.r, q2.g, q2.b); S.push(1) }
-    }
-    // dark heart so you can't see straight through
-    const g = new THREE.IcosahedronGeometry(b[3] * .87, 2), gp = g.attributes.position, gn = g.attributes.normal
-    for (let i = 0; i < gp.count; i++) { P.push(gp.getX(i) + b[0], gp.getY(i) + b[1], gp.getZ(i) + b[2]); N.push(gn.getX(i), gn.getY(i), gn.getZ(i)); c.copy(dark).lerp(mid, .25); C.push(c.r, c.g, c.b); S.push(.6) }
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('sway', new THREE.Float32BufferAttribute(S, 1)); return g
-}
-const GREEN = ['#4d8f5c', '#7fb863', '#bcd57a'], PINK = ['#c4809c', '#eeb2c2', '#ffe6e2'], DEEP = ['#41805f', '#659f6c', '#9fc67d'], LILAC = ['#8577b4', '#b8a6db', '#ebdff6']
-
-function trunk(pts, r0, r1, col, thick = true) {
-  const cv = new THREE.CatmullRomCurve3(pts.map(p => new V3(...p))), nu = thick ? 18 : 8, nv = thick ? 20 : 9, g = new THREE.TubeGeometry(cv, nu, 1, nv), p = g.attributes.position, uv = g.attributes.uv, c = new V3(), D = new Float32Array(p.count)
-  for (let i = 0; i < p.count; i++) { const t = uv.getX(i); cv.getPointAt(clamp(t), c); const low = Math.max(0, .22 - t) / .22, a = uv.getY(i) * 6.2831853, ridge = Math.sin(a * 5 + Math.sin(t * 6) * 1.2), k = lerp(r0, r1, t ** .8) * (1 + 1.15 * low * low) * (1 + (thick ? .055 : .02) * ridge + .16 * low * Math.sin(a * 3 + 1)); D[i] = .72 + .28 * clamp(ridge * .6 + .6); p.setXYZ(i, c.x + (p.getX(i) - c.x) * k, c.y + (p.getY(i) - c.y) * k, c.z + (p.getZ(i) - c.z) * k) }
-  g.computeVertexNormals(); { const n = g.attributes.normal; for (let i = 0; i <= nu; i++) { const q = i * (nv + 1), e = q + nv, x = n.getX(q) + n.getX(e), y = n.getY(q) + n.getY(e), z = n.getZ(q) + n.getZ(e), l = Math.hypot(x, y, z); n.setXYZ(q, x / l, y / l, z / l); n.setXYZ(e, x / l, y / l, z / l) } } // close the seam
-  swayAttr(g, () => 0); const a = new THREE.Color(col); colorAttr(g, (c, x, y, z, i) => c.copy(a).multiplyScalar(D[i] * (.86 + noise3(x * 5, y * 2, z * 5) * .25))); g.deleteAttribute('uv'); return g.toNonIndexed()
-}
-export function treeGeo(seed, pal, big = 1, lite = false) {
-  const r = rng(seed), H = 1.9 * big, lx = (r() - .5) * .7, lz = (r() - .5) * .5
-  const blobs = [[lx, H + .95, lz, 1.02]]; const n = 6; for (let i = 0; i < n; i++) { const a = i / n * 6.283 + r(), q = .72 + r() * .28; blobs.push([lx + Math.cos(a) * q, H + .55 + r() * .65, lz + Math.sin(a) * q, .58 + r() * .22]) } blobs.push([lx + .1, H + 1.65, lz - .1, .66])
-  const parts = [trunk([[0, -.25, 0], [lx * .1, H * .35, lz * .1], [lx * .7, H * .75, lz * .6], [lx, H + .5, lz]], .19 * big, .10, '#a98262')]
-  for (let i = 0; i < 3; i++) { const b = blobs[1 + i * 2]; parts.push(trunk([[lx * .5, H * .62, lz * .4], [(lx + b[0]) / 2, H * .85, (lz + b[2]) / 2], [b[0], b[1], b[2]]], .085, .04, '#a07a5b', !lite)) }
-  parts.push(lite ? crown(blobs, 1900, .27, pal, r, true) : crown(blobs, 7200, .150, pal, r)); return mergeGeometries(parts)
-}
-const bushGeo = (seed, pal, lite) => { const r = rng(seed), b = [[0, .42, 0, .55]]; for (let i = 0; i < 5; i++) { const a = i * 1.26 + r(); b.push([Math.cos(a) * .45, .28 + r() * .15, Math.sin(a) * .45, .34 + r() * .1]) } return lite ? crown(b, 900, .17, pal, r, true) : crown(b, 3200, .092, pal, r) }
+import { Scatter, LEAF, PETAL, colorAttr, swayAttr } from './flora-kit.js'
+import { TREES, BUSHES, offList, pool } from './plants.js'
+export { LEAF, PETAL }
 
 // flowers ------------------------------------------------------------
 function flower({ petals, len, wid, cup, col, col2, eye, eyeR, h, rows = 1 }) {
@@ -89,7 +22,7 @@ function flower({ petals, len, wid, cup, col, col2, eye, eyeR, h, rows = 1 }) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(P.length).fill(0).map((_, i) => i % 3 === 1 ? 1 : 0), 3))
   return swayAttr(g, (x, y) => clamp(y / h) ** 1.5)
 }
-const FLOWERS = [
+export const FLOWERS = [
   flower({ petals: 6, len: .050, wid: .027, cup: .16, col: '#6ea8f5', col2: '#3f78da', eye: '#fbe9a4', eyeR: .015, h: .225 }),
   flower({ petals: 6, len: .054, wid: .030, cup: .30, col: '#f7809c', col2: '#e0557a', eye: '#fbe3a0', eyeR: .014, h: .235 }),
   flower({ petals: 7, len: .050, wid: .023, cup: .10, col: '#fffaf0', col2: '#ece3da', eye: '#f7cb5c', eyeR: .017, h: .215 }),
@@ -114,32 +47,32 @@ export function buildFlora(quality = 1) {
   const rnd = () => { const y = r() * 2 - 1, a = r() * 6.283, s = Math.sqrt(1 - y * y); return new V3(s * Math.cos(a), y, s * Math.sin(a)) }
   const ok = (d, dirt, river) => { const t = terrain(d.x, d.y, d.z); return t.dirt > dirt && t.river > river }
   const keep = []; const free = (d, m) => keep.every(k => arc(k.d, d) > k.r + m)
-  const plantTree = (d, rad) => { keep.push({ d, r: rad }); addSolid(d, .34) }
+  for (let i = SOLIDS.length; i--;) if (SOLIDS[i].wild) SOLIDS.splice(i, 1) // rebuilt after a visit to the lab
+  const wild = (d, q) => { addSolid(d, q); SOLIDS[SOLIDS.length - 1].wild = true }
+  const plantTree = (d, rad) => { keep.push({ d, r: rad }); wild(d, .30) }
   for (const y of YARDS) keep.push({ d: y.d, r: Math.max(0, y.r) + .4 }); keep.push({ d: PASTURE.d, r: PASTURE.r + .4 }, { d: offset(REGIONS[0].d, .5, -.5), r: 9.4 }, { d: WINDMILL, r: 3.4 }); for (const b of BRIDGES) { keep.push({ d: b.a, r: 1.6 }, { d: b.b, r: 1.6 }) }
 
-  // --- trees: hand-placed frame around home, then scattered by region
-  const G = [treeGeo(3, GREEN), treeGeo(8, GREEN, 1.18), treeGeo(21, DEEP), treeGeo(5, PINK, 1.12), treeGeo(14, PINK), treeGeo(31, LILAC)]
-  const L = G.map(() => [])
-  const put = (k, d, s = 1) => { L[k].push({ d, m: plant(d, r() * 6.28, s, .05) }); plantTree(d, 1.5) }
-  const H = REGIONS[0].d
-  put(3, offset(H, 12.4, -8.6), 1.15); put(4, offset(H, 13.4, -3.4), 1.05); put(1, offset(H, 1.6, -12.4)); put(0, offset(H, -6.4, -10.8)); put(0, offset(H, 13.0, 4.0), .95)
-  put(1, offset(H, 10.0, 12.4)); put(2, offset(H, -11.6, -3.4)); put(3, offset(H, -8.4, 17.0), .95); put(1, offset(H, -21.5, 4.0)); put(4, offset(H, -9.2, 3.8), .8)
-  const want = { home: [[0, 1, 2], 7], rise: [[0, 1], 9], clover: [[0, 2, 1], 13], blossom: [[3, 4, 3, 4, 0], 20], moor: [[2, 5, 2], 13], star: [[2, 5, 1], 10] }, n = {}
-  for (let i = 0; i < 6000; i++) { const d = rnd(), g = regionAt(d).id; if ((n[g] || 0) >= want[g][1] || !ok(d, .9, 1.5) || !free(d, 1.6)) continue; n[g] = (n[g] || 0) + 1; const v = want[g][0]; put(v[Math.floor(r() * v.length)], d, .82 + r() * .4) }
-  const GL = [[3, GREEN], [8, GREEN, 1.18], [21, DEEP], [5, PINK, 1.12], [14, PINK], [31, LILAC]].map(([s, p, b]) => treeGeo(s, p, b || 1, true))
-  G.forEach((g, i) => { add(new Scatter(g, LEAF, L[i], { shadow: true, range: 15 })).hi = true; add(new Scatter(GL[i], LEAF, L[i], { shadow: true, range: 40, from: 15 })) })
+  // --- trees: a hand-placed frame around home, then each region draws from its own part of the catalogue
+  const off = offList(), H = REGIONS[0].d, L = {}, tree = (id, d, s = 1) => { (L[id] ||= []).push({ d, m: plant(d, r() * 6.28, s, .05) }); plantTree(d, 1.5) }
+  const pickOne = (id, alt, reg = 'home', list = TREES) => !off.has(id) ? id : !off.has(alt) ? alt : pool(list, reg, off)[0]?.id
+  for (const [id, alt, x, z, s] of [['cherry', 'oak', 12.4, -8.6, 1.1], ['wisteria', 'jacaranda', 13.6, -3.0, 1.1], ['bigoak', 'oak', 1.6, -12.8, 1], ['apple', 'oak', -6.4, -10.8, 1], ['apple', 'oak', 13.2, 3.9, .95], ['oak', 'linden', 10.4, 12.6, 1], ['cypress', 'poplar', 9.6, -12.4, 1], ['cypress', 'poplar', 11.2, -12.0, .86], ['cypress', 'poplar', 12.9, -12.3, .94], ['birch', 'linden', -11.8, -4.4, .9], ['birch', 'linden', -13.2, -2.6, 1], ['cherry', 'oak', -8.4, 17.0, .95], ['bigoak', 'oak', -21.5, 4.0, 1], ['wisteria', 'cherry', -9.4, 4.4, .82], ['linden', 'oak', 16.8, 9.0, 1.05], ['poplar', 'cypress', -17.4, 15.4, .9], ['poplar', 'cypress', -19.0, 14.0, 1]]) { const t = pickOne(id, alt); if (t) tree(t, offset(H, x, z), s) }
+  const want = { home: 10, rise: 34, clover: 40, blossom: 46, moor: 44, star: 38 }, n = {}, groves = []
+  for (let i = 0; i < 16000; i++) {
+    let d = rnd(); const near = groves.length && r() < .55 ? groves[Math.floor(r() * groves.length)] : null; if (near) d = offset(near.d, (r() - .5) * 9, (r() - .5) * 9) // most trees stand in small groves of one or two kinds
+    const g = regionAt(d).id; if ((n[g] || 0) >= want[g] || !ok(d, .9, 1.5) || !free(d, near ? .9 : 1.6)) continue; const pl = pool(TREES, g, off); if (!pl.length) break; n[g] = (n[g] || 0) + 1
+    const t = near && near.g === g && r() < .7 ? near.t : pl[Math.floor(r() * pl.length)].id; if (!near) groves.push({ d, g, t }); tree(t, d, .82 + r() * .4) }
+  for (const [id, list] of Object.entries(L)) { const T = TREES.find(t => t.id === id); add(new Scatter(T.make(false), LEAF, list, { shadow: true, range: 14 })).hi = true; add(new Scatter(T.make(true), LEAF, list, { shadow: true, range: 42, from: 14 })) }
 
-  // --- bushes
-  const B = [bushGeo(2, GREEN), bushGeo(9, DEEP), bushGeo(6, PINK)], BL = B.map(() => [])
-  for (let i = 0, c = 0; i < 4000 && c < 125; i++) { const d = rnd(); if (!ok(d, .6, 1.2) || !free(d, .6)) continue; const g = regionAt(d).id, k = g === 'blossom' && r() < .4 ? 2 : r() < .6 ? 0 : 1, s = .8 + r() * .8; BL[k].push({ d, m: plant(d, r() * 6, s, .06) }); addSolid(d, .5 * s); keep.push({ d, r: s * .8 }); c++ }
-  const BLo = [bushGeo(2, GREEN, true), bushGeo(9, DEEP, true), bushGeo(6, PINK, true)]
-  // shrubs tucked against the buildings so nothing looks dropped onto the lawn
-  for (const [x, z, s, k] of [[3.0, -8.6, 1.1, 0], [10.7, -7.0, 1.2, 1], [9.9, -4.2, .8, 0], [3.0, -6.2, .7, 0], [-8.6, -5.2, 1.1, 0], [-8.4, -3.4, .8, 1], [-4.6, -7.0, .8, 0], [-.6, -8.6, .9, 1], [-18.8, 6.9, 1.1, 0], [-15.4, 11.0, 1, 1], [7.6, 9.4, .9, 0], [-6.4, 10.2, 1, 0], [8.2, 3.2, .8, 0], [-9.0, 1.4, .7, 1]]) { const d = offset(H, x, z); BL[k].push({ d, m: plant(d, r() * 6, s, .08) }); addSolid(d, .45 * s) }
-  B.forEach((g, i) => { add(new Scatter(g, LEAF, BL[i], { shadow: true, range: 11 })).hi = true; add(new Scatter(BLo[i], LEAF, BL[i], { shadow: true, range: 30, from: 11 })) })
+  // --- bushes: you can push straight through all of them
+  const BL = {}, bushes = [], shrub = (id, d, s) => { (BL[id] ||= []).push({ d, m: plant(d, r() * 6.28, s, .06) }); bushes.push({ d, r: .62 * s, id }) }
+  for (const [id, alt, x, z, s] of [['hydrblue', 'round', 3.0, -8.6, 1.1], ['hydrpink', 'round', 10.7, -7.0, 1.15], ['lime', 'round', 9.9, -4.2, .8], ['lavender', 'round', 3.0, -6.2, .9], ['lavender', 'round', 2.4, -5.5, .8], ['rose', 'round', -8.6, -5.2, 1.1], ['dark', 'round', -8.4, -3.4, .8], ['lime', 'round', -4.6, -7.0, .8], ['round', 'dark', -.6, -8.9, .9], ['lavender', 'round', -18.9, 6.6, 1], ['lavender', 'round', -18.3, 6.1, .9], ['hydrblue', 'dark', -15.4, 11.0, 1], ['gorse', 'round', 7.6, 9.4, .9], ['rose', 'round', -6.4, 10.2, 1], ['ballbox', 'round', 4.75, 1.6, .7], ['ballbox', 'round', -3.6, -4.9, .7], ['hydrpink', 'round', -9.0, 1.2, .8], ['cone', 'ballbox', 3.2, -4.3, .8], ['tall', 'fern', -9.0, 3.3, .8], ['tall', 'fern', 6.4, 5.7, .8]]) { const t = pickOne(id, alt, 'home', BUSHES); if (t) shrub(t, offset(H, x, z), s) }
+  for (let i = 0, c = 0; i < 9000 && c < 620; i++) { const d = r() < .3 ? offset(H, (r() - .5) * 46, (r() - .5) * 46) : rnd(); if (!ok(d, .5, .9) || !free(d, .5)) continue; const pl = pool(BUSHES, regionAt(d).id, off).filter(b => b.id !== 'hedge' && b.id !== 'cone'); if (!pl.length) break; const B = pl[Math.floor(r() * pl.length)], k = B.soft ? 3 + Math.floor(r() * 5) : r() < .4 ? 2 : 1
+    for (let j = 0; j < k; j++) { const e = j ? offset(d, (r() - .5) * 2.2, (r() - .5) * 2.2) : d; if (j && (!ok(e, .4, .8) || !free(e, .1))) continue; shrub(B.id, e, (B.soft ? .75 : .8) + r() * .65); c++ } keep.push({ d, r: .8 }) }
+  for (const [id, list] of Object.entries(BL)) { const B = BUSHES.find(t => t.id === id); add(new Scatter(B.make(false), LEAF, list, { shadow: true, range: 11 })).hi = true; add(new Scatter(B.make(true), LEAF, list, { shadow: true, range: 30, from: 11 })) }
 
   // --- boulders
   const Bo = [boulder(1), boulder(6)], bl = [[], []]
-  for (let i = 0, c = 0; i < 3000 && c < 62; i++) { const d = rnd(); if (!ok(d, .7, .5) || !free(d, .4)) continue; const s = .22 + r() ** 2 * .85; bl[c % 2].push({ d, m: plant(d, r() * 6, s, s * .2, .7) }); if (s > .35) addSolid(d, s * .95); keep.push({ d, r: s }); c++ }
+  for (let i = 0, c = 0; i < 3000 && c < 62; i++) { const d = rnd(); if (!ok(d, .7, .5) || !free(d, .4)) continue; const s = .22 + r() ** 2 * .85; bl[c % 2].push({ d, m: plant(d, r() * 6, s, s * .2, .7) }); if (s > .35) wild(d, s * .95); keep.push({ d, r: s }); c++ }
   Bo.forEach((g, i) => add(new Scatter(g, MATS.stone, bl[i], { shadow: true })))
 
   // --- stepping stones along every path
@@ -164,7 +97,7 @@ export function buildFlora(quality = 1) {
 
   // --- flowers in little bunches: a handful of one colour, sometimes with a second mixed in
   const F = FLOWERS.map(() => [])
-  for (let i = 0, c = 0; i < 40000 && c < 2300 * quality; i++) {
+  for (let i = 0, c = 0; i < 40000 && c < 3400 * quality; i++) {
     const d = i < 2600 ? offset(H, (r() - .5) * 52, (r() - .5) * 52) : rnd(); if (noise3(d.x * 7 + 5, d.y * 7, d.z * 7) < -.28 + r() * .2 || !ok(d, .5, 1.2) || arc(d, SPOTS_BARN) < 4.4) continue; c++
     const mx = MIX[regionAt(d).id], draw = () => { let q = r() * mx.reduce((a, b) => a + b, 0), k = 0; while ((q -= mx[k]) > 0) k++; return Math.min(k, 4) }, k1 = draw(), k2 = draw(), n = 3 + Math.floor(r() * 7), w = .20 + n * .035
     for (let j = 0; j < n; j++) { const a = r() * 6.28, q = Math.sqrt(r()) * w, e = offset(d, Math.cos(a) * q, Math.sin(a) * q); if (!ok(e, .34, 1.1)) continue; const M = plant(e, r() * 6.28, .85 + r() * .5); M.multiply(new THREE.Matrix4().makeRotationX((r() - .5) * .35)); F[r() < .78 ? k1 : k2].push({ d: e, m: M }) } }
@@ -180,7 +113,7 @@ export function buildFlora(quality = 1) {
   const lp = new Kit(); { const g = new THREE.CircleGeometry(.24, 22, .25, 5.8); g.rotateX(-Math.PI / 2); lp.add(g, '#7dbb85', [0, .012, 0], undefined, 1, 'satin'); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; lp.ball(.045, i % 2 ? '#ffd0e6' : '#fff', [.1 + Math.cos(a) * .045, .055, Math.sin(a) * .045], [1, .6, 1], 'satin', 8) } lp.ball(.028, '#ffd23f', [.1, .075, 0], 1, 'satin', 8) }
   for (let i = 0; i < 90; i++) { const phi = r() * 6.283; if (noise3(phi * 2, 8, 0) < 0) continue; const d = riverPoint(phi, (r() - .5) * 2 * (riverWidth(phi) - .55)), M = new THREE.Matrix4(), b = basisAt(d), s = .7 + r() * .7; M.makeBasis(b.x, d, b.z).setPosition(d.clone().multiplyScalar(R + WATER)); M.multiply(new THREE.Matrix4().makeRotationY(r() * 6)).scale(new V3(s, s, s)); if (BRIDGES.some(b => arc(b.d, d) < 2)) continue; ll.push({ d, m: M }) }
   const pads = lp.geo().satin; add(new Scatter(pads, MATS.satin, ll))
-  root.userData = { update: (up, all) => sc.forEach(s => s.update(up, all)), keep }
+  root.userData = { update: (up, all) => sc.forEach(s => s.update(up, all)), keep, bushes }
   return root
 }
 

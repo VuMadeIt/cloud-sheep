@@ -19,7 +19,7 @@ function onTop(m) {
 }
 export class Tools {
   constructor(cam) {
-    this.root = new THREE.Group(); cam.add(this.root); this.cur = 'vac'; this.swap = 1; this.fire = 0; this.snip = 0; this.sway = new V3(); this.kick = 0
+    this.root = new THREE.Group(); cam.add(this.root); this.cur = 'hand'; this.swap = 1; this.fire = 0; this.snip = 0; this.sway = new V3(); this.kick = 0
     // --- vacuum
     const v = this.vac = new THREE.Group(), k = new Kit()
     k.lathe([[0, -.115], [.10, -.112], [.138, -.07], [.142, -.01], [.128, .05], [.095, .09], [.05, .105], [0, .105]], RED, [0, 0, 0], undefined, [1, 1, 1.22], 'gloss', 34)
@@ -46,7 +46,7 @@ export class Tools {
       const a = new Kit(); a.lathe([[0, 0], [.03, .002], [.046, .03], [.044, .058], [.024, .073], [0, .066]], '#e23a34', [0, .048, -.03], undefined, 1, 'gloss', 22); a.cyl(.003, .003, .03, '#6b452a', [0, .128, -.03], [0, 0, .2], 'matte', 6); a.ball(.016, '#6cc04a', [.016, .133, -.03], [1.3, .3, .7], 'satin', 8); this.foods.apple = a.build()
       const c = new Kit(); c.cyl(.052, .044, .035, '#e6b877', [0, .066, -.03], [0, 0, 0], 'matte', 20); c.lathe([[.055, 0], [.052, .02], [.03, .038], [0, .044]], '#fff4e2', [0, .082, -.03], undefined, 1, 'satin', 20); for (let i = 0; i < 3; i++) c.ball(.012, '#58c04a', [Math.cos(i * 2.09) * .012, .13, -.03 + Math.sin(i * 2.09) * .012], [1, .5, 1], 'satin', 8); this.foods.cake = c.build() }
     for (const o of Object.values(this.foods)) f.add(o)
-    this.items = { vac: v, can: w, feed: f }; this.rest = { vac: [.235, -.250, -.50], can: [.20, -.185, -.52], feed: [.16, -.215, -.46] }; this.base = { vac: [.17, .20, .05], can: [.05, .42, 0], feed: [.1, -.1, 0] }
+    this.items = { vac: v, can: w, feed: f, hand: new THREE.Group() }; this.rest = { vac: [.235, -.250, -.50], can: [.20, -.185, -.52], feed: [.16, -.215, -.46], hand: [0, -.4, -.5] }; this.base = { vac: [.17, .20, .05], can: [.05, .42, 0], feed: [.1, -.1, 0], hand: [0, 0, 0] }
     for (const o of Object.values(this.items)) { this.root.add(o); o.traverse(m => { if (m.isMesh) { m.castShadow = false; m.frustumCulled = false; m.material = onTop(m.material) } }) }
     v.scale.setScalar(.47); this.nozzle = new THREE.Object3D(); this.nozzle.position.set(0, .012, -.64); v.add(this.nozzle)
   }

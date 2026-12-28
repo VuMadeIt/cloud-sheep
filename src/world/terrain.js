@@ -226,10 +226,10 @@ export function resolve(d, rad, water = true) {
   if (water) {
     const br = bridgeAt(d, -0.02)
     const sd = riverSD(d.x, d.y, d.z)
-    if (br) { // stay between the rails while over water
+    if (br && !(water === 'wade' && d.under)) { // stay between the rails while over water
       const lim = br.b.width - rad * 0.55
       if (sd < 0.6 && Math.abs(br.side) > lim) { _p.crossVectors(br.b.d, br.b.across); d.addScaledVector(_p, (Math.sign(br.side) * lim - br.side) / R).normalize(); hit = true }
-    } else if (sd < 0.35) {
+    } else if (sd < 0.35 && water !== 'wade') {
       const e = 0.2 / R, b = basisAt(d)
       _p.copy(d).addScaledVector(b.x, e); const gx = riverSD(_p.x, _p.y, _p.z) - sd
       _p.copy(d).addScaledVector(b.z, e); const gz = riverSD(_p.x, _p.y, _p.z) - sd

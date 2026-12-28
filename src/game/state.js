@@ -28,7 +28,7 @@ export function wipe() { try { localStorage.removeItem(KEY) } catch { /* nothing
 const sum = (o, k) => Object.values(o).reduce((a, b) => a + b[k], 0)
 export const bagCount = (s) => sum(s.bag, 'n'), bagWorth = (s) => sum(s.bag, 'v'), yarnCount = (s) => sum(s.yarn, 'n'), yarnWorth = (s) => sum(s.yarn, 'v')
 export const GOALS = [
-  { t: 'Find a fluffy sheep and hold the mouse button to vacuum its wool', done: (s) => bagCount(s) >= 5 || s.spun },
+  { t: 'Take out your vacuum (1), find a fluffy sheep and hold the mouse button', done: (s) => bagCount(s) >= 5 || s.spun },
   { t: 'Hold E at the spinning wheel to turn wool into yarn', done: (s) => s.spun || s.sold },
   { t: 'Sell your yarn to Bramble at the striped stall', done: (s) => s.sold },
   { t: 'Buy hay from Bramble. Sheep come to whoever is holding food', done: (s) => s.bought || s.flock.length > 0 },

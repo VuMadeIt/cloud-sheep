@@ -20,7 +20,7 @@ import { Sound } from '../audio/audio.js'
 import { Kit } from '../world/kit.js'
 import { UP, FOOD, DYES, TOYS, EGG_COST, RAW, bagCount, bagWorth, yarnCount, yarnWorth, bagSize, load, save, wipe, seen } from './state.js'
 
-const Q = { pr: 1.8, sky: 1024 }, TOOLS = ['vac', 'can', 'feed'], HOME = REGIONS[0].d, _a = new V3(), _b = new V3(), _c = new THREE.Color(), _q = new THREE.Quaternion()
+const Q = { pr: 1.8, sky: 1024 }, TOOLS = ['hand', 'vac', 'can', 'feed'], HOME = REGIONS[0].d, _a = new V3(), _b = new V3(), _c = new THREE.Color(), _q = new THREE.Quaternion()
 const DAY = 15 / 600, NIGHT = 9 / 240 // game hours a second: ten minutes of daylight, four of dark
 const nextFrame = () => new Promise(r => { let done = false; const f = () => { if (!done) { done = true; r() } }; requestAnimationFrame(f); setTimeout(f, 60) })
 const rnd = (o, k) => o.set(Math.random() - .5, Math.random() - .5, Math.random() - .5).multiplyScalar(k)
@@ -44,7 +44,7 @@ export class Game {
     for (const f of s.flock) { const d = f.d ? new V3(...f.d) : offset(HOME, -2 + Math.random() * 6, 1 + Math.random() * 4); this.flock.add(f.id, d, { love: 60, ...f, d, friend: true, home: HOME.clone(), rig: null }) } this.flock.populate(); this.makeEgg()
     this.setGate(s.gate, true); if (s.mill) DOORS.mill.locked = false; for (const k in s.toys) this.showToy(k)
     this.pics = new Portraits(this.r); this.post = makePost(this.r, S, this.cam); this.resize(); addEventListener('resize', () => this.resize()); this.input(); this.applySettings(); ui.loading(.9); await nextFrame()
-    this.step(0.016); if (!this.test) { this.render(); this.warm = ['bramble', ...SPECIES.map(x => x.id)] } ui.loading(1); this.last = performance.now(); if (!this.test) this.r.setAnimationLoop(() => this.loop()); ui.ready(() => this.begin()); window.ready = true; if (this.hot?.play) this.resume()
+    this.step(0.016); if (!this.test) { this.render(); this.warm = ['bramble', ...SPECIES.map(x => x.id)] } ui.loading(1); this.last = performance.now(); if (!this.test) this.r.setAnimationLoop(() => this.loop()); ui.ready(() => this.begin()); window.ready = true; if (this.hot?.play) this.resume(); else if (location.hash === '#lab') this.openLab()
   }
   place(a) { const p = this.player; p.d.fromArray(a.d).normalize(); p.f.fromArray(a.f); p.fixF(); p.pitch = a.p; p.gh = standHeight(p.d); this.sky.rot.fromArray(a.r).normalize() }
   spotNow() { const p = this.player, r = (v) => v.toArray().map(n => +n.toFixed(5)); return { d: r(p.d), f: r(p.f), p: +p.pitch.toFixed(3), r: r(this.sky.rot) } }
@@ -56,26 +56,30 @@ export class Game {
   // ---- input
   input() {
     const k = this.player.keys, c = this.canvas
-    addEventListener('keydown', e => { if (e.repeat) { if (['Space', 'Tab'].includes(e.code)) e.preventDefault(); return } if (this.mode !== 'play') return
+    addEventListener('keydown', e => { if (e.repeat) { if (['Space', 'Tab'].includes(e.code)) e.preventDefault(); return } if (this.lab?.walking) { k[e.code] = true; if (e.code === 'Space') e.preventDefault(); if (e.code === 'Escape') this.lab.walk(false); return } if (this.mode !== 'play') return
       if (this.ui.isOpen) { if (e.code === 'Escape' || (e.code === 'KeyB' && this.ui.panel === 'book') || (e.code === 'KeyF' && this.ui.panel === 'flock') || e.code === 'KeyE') { e.preventDefault(); this.ui.close() } return }
       k[e.code] = true; if (['Space', 'Tab'].includes(e.code)) e.preventDefault()
-      const m = { Digit1: () => this.tool('vac'), Digit2: () => this.tool('can'), Digit3: () => this.tool('feed'), KeyQ: () => this.cycle(1), KeyB: () => { this.sound.page(); this.ui.show('book') }, KeyF: () => this.ui.show('flock'), KeyG: () => this.whistle(), KeyE: () => this.interact(), KeyM: () => { const s = this.state.set; s.music = s.music ? 0 : .55; this.applySettings() }, Escape: () => this.ui.show('pause'), KeyP: () => this.ui.show('pause') }; m[e.code]?.() })
+      const m = { Digit1: () => this.tool('vac', 1), Digit2: () => this.tool('can', 1), Digit3: () => this.tool('feed', 1), Digit4: () => this.tool('hand'), KeyX: () => this.tool('hand'), KeyQ: () => this.cycle(1), KeyB: () => { this.sound.page(); this.ui.show('book') }, KeyF: () => this.ui.show('flock'), KeyG: () => this.whistle(), KeyE: () => this.interact(), KeyM: () => { const s = this.state.set; s.music = s.music ? 0 : .55; this.applySettings() }, Escape: () => this.ui.show('pause'), KeyP: () => this.ui.show('pause') }; m[e.code]?.() })
     addEventListener('keyup', e => { k[e.code] = false; if (e.code === 'KeyE') this.letGo() }); addEventListener('blur', () => { for (const q in k) k[q] = false; this.lmb = false; this.petting = null })
-    addEventListener('mousemove', e => { if (this.mode !== 'play' || this.ui.isOpen) return; if (this.locked || this.drag) { const s = .0021 * this.state.set.sens; this.player.look(e.movementX * s, e.movementY * s); this.dx += e.movementX * s; this.dy += e.movementY * s } })
+    addEventListener('mousemove', e => { if (!this.lab?.walking && (this.mode !== 'play' || this.ui.isOpen)) return; if (this.locked || this.drag) { const s = .0021 * this.state.set.sens; this.player.look(e.movementX * s, e.movementY * s); this.dx += e.movementX * s; this.dy += e.movementY * s } })
     c.addEventListener('mousedown', e => { if (this.mode !== 'play') return; if (!this.locked) { this.capture(); this.drag = true; if (!this.noLock) return } if (e.button === 0) { this.lmb = true; this.click() } if (e.button === 2 && this.tools.cur === 'feed') this.nextFood() })
     addEventListener('mouseup', e => { if (e.button === 0) this.lmb = false; this.drag = false }); addEventListener('contextmenu', e => e.preventDefault())
-    addEventListener('wheel', e => { if (this.mode !== 'play' || this.ui.isOpen || performance.now() - (this.wh || 0) < 180) return; this.wh = performance.now(); this.cycle(e.deltaY > 0 ? 1 : 2) }, { passive: true })
+    addEventListener('wheel', e => { if (this.mode !== 'play' || this.ui.isOpen || performance.now() - (this.wh || 0) < 180) return; this.wh = performance.now(); this.cycle(e.deltaY > 0 ? 1 : 3) }, { passive: true })
     document.addEventListener('pointerlockchange', () => { const was = this.locked; this.locked = document.pointerLockElement === c; if (was && !this.locked && !this.ui.isOpen && this.mode === 'play' && !this.releasing) this.ui.show('pause'); this.releasing = false }); document.addEventListener('pointerlockerror', () => { this.noLock = true })
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.store(); this.sound.cur?.pause() } else if (this.sound.on) this.sound.cur?.play().catch(() => {}) })
   }
   capture() { if (this.test) return; try { const p = this.canvas.requestPointerLock?.(); p?.catch?.(() => { this.noLock = !this.everLocked }); p?.then?.(() => { this.everLocked = true }) } catch { this.noLock = true } }
   release() { this.lmb = false; this.petting = null; for (const q in this.player.keys) this.player.keys[q] = false; if (document.pointerLockElement) { this.releasing = true; document.exitPointerLock() } }
-  tool(n) { if (this.tools.select(n)) this.sound.ui() }
-  cycle(by) { this.tool(TOOLS[(TOOLS.indexOf(this.tools.next || this.tools.cur) + by) % 3]) }
+  /** pressing the key of what you already hold puts it away */
+  tool(n, toggle) { if (toggle && (this.tools.next || this.tools.cur) === n) n = 'hand'; if (this.tools.select(n)) this.sound.ui() }
+  cycle(by) { this.tool(TOOLS[(TOOLS.indexOf(this.tools.next || this.tools.cur) + by) % 4]) }
   nextFood() { const l = Object.keys(FOOD), i = l.indexOf(this.food); for (let j = 1; j <= 3; j++) { const f = l[(i + j) % 3]; if (this.state.food[f] > 0 || j === 3) { this.food = f; break } } this.sound.ui() }
   anyFood() { const F = this.state.food; if (F[this.food] > 0) return this.food; const o = Object.keys(F).find(k => F[k] > 0); if (o) this.food = o; return o }
   applySettings() { const s = this.state.set; this.sound.setVol('music', s.music); this.sound.setVol('sfx', s.sfx) }
   store() { const s = this.state; if (this.wiped) return; if (this.mode === 'play') s.at = this.spotNow(); s.garden = this.garden.data; const n = (v) => +v.toFixed(3); s.flock = this.flock.friends.map(f => ({ id: f.id, name: f.name, dye: f.dye, wool: n(f.wool), age: f.age, follow: f.follow, hearts: f.hearts, love: n(f.love), food: n(f.food), water: n(f.water), d: f.d.toArray().map(v => +v.toFixed(5)) })); save(s) }
+  /** grow the whole planet again after a visit to the Plant Lab */
+  replant() { this.scene.remove(this.flora); this.flora.traverse(o => { if (o.isInstancedMesh) { o.geometry.dispose(); o.dispose() } }); this.flora = buildFlora(1); this.scene.add(this.flora); this.sceneT = -1 }
+  async openLab() { const { Lab } = await import('../ui/lab.js'); this.ui.title(false); new Lab(this).open() }
   reset() { this.wiped = true; wipe(); location.reload() }
   after(t, fn) { this.tickers.push({ t, fn }) }
 
@@ -157,7 +161,7 @@ export class Game {
   /** the usable thing in front of you, if any: nearest by angle within its reach */
   spot() {
     const p = this.player, C = this.cam.position, D = p.dir; let best = null, m = -9
-    for (const [n, r, h] of [['bramble', 3.4, 1.3], ['spin', 3.0, 1.2], ['bench', 2.3, .9], ['bed', 2.1, .6], ['nest', 2.0, .4], ['well', 2.4, .7], ['feed', 2.3, .5], ['water', 2.3, .5], ['gate', 2.5, .8], ['door_barn', 2.7, 1.3], ['door_mill', 2.5, 1.3], ['mill', 2.3, 1.0]]) {
+    for (const [n, r, h] of [['bramble', 3.4, 1.3], ['spin', 3.0, 1.2], ['bench', 2.3, .9], ['bed', 2.1, .6], ['nest', 2.0, .4], ['well', 2.4, .7], ['feed', 2.3, .5], ['water', 2.3, .5], ['gate', 2.5, .8], ['door_barn', 2.7, 1.3], ['door_mill', 2.5, 1.3], ['mill', 2.3, 1.0], ...REGIONS.slice(1).map(r => ['cairn_' + r.id, 2.6, .7])]) {
       const d = SPOT[n].d, l = arc(d, p.d); if (l > r) continue; if (n === 'mill' && !DOORS.mill.open) continue; const base = n === 'nest' || n === 'bed' || n === 'bench' ? standHeight(d) : heightAt(d), v = _a.copy(d).multiplyScalar(R + base + h).sub(C), q = v.dot(D) / v.length(); if (q < (l < .9 ? .1 : .62)) continue
       const k = q - l * .06 - (n.startsWith('door') ? .12 : 0); if (k > m) { m = k; best = n } }
     if (!best && riverSD(p.d.x, p.d.y, p.d.z) < 1.5 && !bridgeAt(p.d) && this.state.can < .9 && this.tools.cur === 'can') best = 'river'; return best
@@ -168,9 +172,10 @@ export class Game {
     else if (a === 'bench') { this.sound.ui(); this.ui.show('bench') } else if (a === 'gate') this.useDoor('gate'); else if (a === 'door_barn') this.useDoor('barn'); else if (a === 'door_mill') this.useDoor('mill'); else if (a === 'mill') this.milling()
     else if (a === 'feed') this.fillFeed(); else if (a === 'water') this.pourTrough(); else if (a === 'well' || a === 'river') this.refill()
     else if (a === 'bed') { if (s.hour > 17.5 || s.hour < 5.5) this.sleepNow(); else this.ui.toast('Not tired yet. The bed will be here when the sun goes down.') }
-    else if (a === 'nest' && !s.egg && s.eggs) { s.eggs--; s.egg = { t: 28 }; this.sound.pop() } else if (a === 'spin') this.spinFrom = bagCount(s)
+    else if (a === 'nest' && !s.egg && s.eggs) { s.eggs--; s.egg = { t: 28 }; this.sound.pop() } else if (a === 'spin') this.spinFrom = bagCount(s); else if (a?.startsWith('cairn_')) this.readStone(a.slice(6))
   }
-  click() { if (this.tools.cur === 'feed' && this.look) this.giveFood(this.look); else if (this.tools.cur === 'feed' && this.at === 'feed') this.fillFeed() }
+  click() { if (this.tools.cur === 'hand') { if (this.look) this.pet(this.look); else if (this.at) this.interact(); return } if (this.tools.cur === 'feed' && this.look) this.giveFood(this.look); else if (this.tools.cur === 'feed' && this.at === 'feed') this.fillFeed() }
+  readStone(id) { const l = SPECIES.filter(x => x.where?.[id]), b = this.state.book, nm = (x) => b[x.id] ? x.name : 'someone new', dayT = l.filter(x => !x.when).map(nm), late = l.filter(x => x.when); this.sound.bell(784, .05); this.sound.bell(1174, .04, .14); this.ui.toast(`<b>${REGIONS.find(r => r.id === id).name}</b><br>Home of ${[...new Set(dayT)].join(', ') || 'nobody by day'}.${late.map(x => ` ${b[x.id] ? x.name : 'Someone shy'} comes out ${x.when === 'night' ? 'after dark' : 'at golden hour'}.`).join('')}`, 5200) }
   room() { return bagSize(this.state.up.bag) - bagCount(this.state) }
   full() { if ((this.fullT || 0) > this.t) return; this.fullT = this.t + 3; this.sound.no(); this.ui.toast('Your bag is full. Take it to the spinning wheel by the barn.', 2400) }
   spray(s, n, size) { for (let i = 0; i < n; i++) this.puffs.fly(this.flock.at(s, s.rig.cy).add(rnd(_b, s.rad * 1.7)), () => this.tools.nozzleAt(_b), this.woolColor(s), size * (.6 + Math.random() * .7), .32 + Math.random() * .22, .25) }
@@ -200,9 +205,10 @@ export class Game {
   }
   step(dt) {
     this.t += dt; const t = U.uTime.value = this.t, p = this.player, ui = this.ui, s = this.state, play = this.mode === 'play' && !ui.isOpen && !this.fade
+    if (this.lab) return this.labStep(dt)
     if (this.mode === 'title') { const a = t * .045 + .6; this.cam.position.set(Math.sin(a) * 66, 71, Math.cos(a) * 66); this.cam.up.set(0, 1, 0); this.cam.lookAt(0, 49, 0); this.cam.updateMatrixWorld(); if (this.cam.fov !== 40) { this.cam.fov = 40; this.cam.updateProjectionMatrix() } }
     else { p.crowd = 0; p.update(dt, play)
-      if (this.mode === 'fly') { this.flyT += dt / 3.4; const k = clamp(this.flyT), e = k * k * k * (k * (k * 6 - 15) + 10), q = this.cam.quaternion.clone(), to = this.cam.position.clone(), l = lerp(this.flyFrom.p.length(), to.length(), e); this.cam.position.lerpVectors(this.flyFrom.p, to, e).setLength(Math.max(l, to.length())); this.cam.quaternion.slerpQuaternions(this.flyFrom.q, q, e ** 1.4); this.cam.fov = lerp(40, 68, e); this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld(); if (e > .6 && this.sky.wide) this.sky.shadows(false); if (k >= 1) { this.mode = 'play'; ui.play(); this.tools.root.visible = true; this.tools.swap = 0; if (!s.met) ui.toast('Welcome to Home Meadow', 3600) } } }
+      if (this.mode === 'fly') { this.flyT += dt / 3.4; const k = clamp(this.flyT), e = k * k * k * (k * (k * 6 - 15) + 10), q = this.cam.quaternion.clone(), to = this.cam.position.clone(), l = lerp(this.flyFrom.p.length(), to.length(), e); this.cam.position.lerpVectors(this.flyFrom.p, to, e).setLength(Math.max(l, to.length())); this.cam.quaternion.slerpQuaternions(this.flyFrom.q, q, e ** 1.4); this.cam.fov = lerp(40, 68, e); this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld(); if (e > .6 && this.sky.wide) this.sky.shadows(false); if (k >= 1) { this.mode = 'play'; ui.play(); this.tools.root.visible = true; this.tools.swap = 0; if (!s.met) ui.toast('Welcome to Woolworld', 3600) } } }
     // the day goes by, except in menus
     if (play && !this.frozen) { const h = s.hour + dt * (s.hour > 5.5 && s.hour < 20.5 ? DAY : NIGHT); if (h >= 24) s.day++; s.hour = h % 24 } this.sky.setHour(s.hour); if (this.sky.phase !== this.sound.phase) this.sound.music(this.sky.phase)
     const pos = p.pos; U.uPlayer.value.copy(this.mode === 'title' ? _a.set(0, 999, 0) : pos); this.sky.update(dt, this.mode === 'title' ? this.cam.position : pos); U.uWind.value = .75 + .35 * Math.sin(t * .31) * Math.sin(t * .17 + 2)
@@ -213,7 +219,7 @@ export class Game {
     if (this.petting) { const q = this.petting; if (q !== this.look) this.petting = null; else if ((this.petT += dt) > .42) { this.petting = null; this.toggleFollow(q) } }
     this.tools.update(dt, t, p, { fire, fill: clamp(bagCount(s) / bagSize(s.up.bag)), food: this.food, dx: this.dx, dy: this.dy }); if (cur === 'feed') this.tools.foods[this.food].visible = s.food[this.food] > 0; this.dx = this.dy = 0
     const spinning = this.at === 'spin' && p.keys.KeyE && bagCount(s) > .05; if (spinning) { this.spinFrom ||= bagCount(s); this.windYarn(dt) } this.spin = damp(this.spin, spinning ? 1 : 0, spinning ? 5 : 1.5, dt); { const G = SPOT.spin.g.userData; G.wheel.rotation.z -= this.spin * 7 * dt; G.yarn.rotation.z += this.spin * 9 * dt; G.yarn.scale.setScalar(.45 + clamp(this.wound / 6) * .6) }
-    this.flock.update(dt, t); if (p.crowd) p.v.multiplyScalar(Math.exp(-p.crowd * 9 * dt)); this.toys(dt, t); this.garden.update(dt); this.home.userData.update(dt, t, pos); this.critters.update(dt, p, SPOT.fire, () => this.sound.pop())
+    this.flock.update(dt, t); if (p.crowd) p.v.multiplyScalar(Math.exp(-p.crowd * 9 * dt)); if (this.mode === 'play') this.nature(dt); this.toys(dt, t); this.garden.update(dt); this.home.userData.update(dt, t, pos); this.critters.update(dt, p, SPOT.fire, () => this.sound.pop())
     // friends stay behind when you shut the gate on them
     if (!DOORS.gate.open && arc(p.d, PASTURE.d) > PASTURE.r + .3) for (const q of this.flock.followers) if (this.flock.inPasture(q)) { q.follow = false; q.state = 'idle'; q.t = 1; s.penned = true }
     for (const q of this.tickers) q.t -= dt; const due = this.tickers.filter(q => q.t <= 0); this.tickers = this.tickers.filter(q => q.t > 0); due.forEach(q => q.fn())
@@ -224,15 +230,23 @@ export class Game {
     this.saveT = (this.saveT || 0) + dt; if (this.saveT > 12 && this.mode === 'play') { this.saveT = 0; this.store() }
     // sound world
     const rv = clamp(1 - Math.max(0, riverSD(p.d.x, p.d.y, p.d.z)) / 9), on = this.mode !== 'title'; this.sound.update(dt, { river: on ? rv : 0, fire: on ? clamp(1 - arc(p.d, SPOT.fire.d) / 7) : 0, vac: this.vacS, pour, spin: this.spin, height: clamp(p.gh / 4), night: on ? U.uNight.value : 0 })
-    if (p.step) this.sound.step(bridgeAt(p.d) || T.floorAt(p.d) !== null && T.floorAt(p.d) !== undefined ? 'wood' : terrain(p.d.x, p.d.y, p.d.z).dirt < .1 ? 'dirt' : 'grass'); if (p.jumped) { p.jumped = false; this.sound.jump() } if (p.landed) { p.landed = false; this.sound.land() }
+    if (p.step && p.wade < .15) this.sound.step(bridgeAt(p.d) || T.floorAt(p.d) !== null && T.floorAt(p.d) !== undefined ? 'wood' : terrain(p.d.x, p.d.y, p.d.z).dirt < .1 ? 'dirt' : 'grass'); if (p.jumped) { p.jumped = false; this.sound.jump() } if (p.landed) { p.landed = false; this.sound.land() }
     if (this.mode === 'play' && (this.baaT = (this.baaT ?? 3) - dt) < 0) { this.baaT = (4 + Math.random() * 7) * (1 + U.uNight.value * 2); const l = this.flock.list.filter(q => q.rig?.root.visible && q.state !== 'sleep'); if (l.length) { const q = pick(l); this.sound.baa(q.age < 1 ? .6 : 1, arc(q.d, p.d)) } }
     this.motes.update(dt); this.puffs.update(dt)
     if (this.mode === 'play') { ui.tick(dt); this.hints() }
     const u = this.post.grade.uniforms; u.uBlur.value = damp(u.uBlur.value, ui.isOpen ? 1 : 0, 10, dt)
   }
+  labStep(dt) { const t = this.t, s = this.state, at = this.lab.step(dt); this.sky.setHour(s.hour); this.sky.update(dt, at); U.uPlayer.value.copy(this.lab.walking ? at : _a.set(0, 999, 0)); U.uWind.value = .75 + .35 * Math.sin(t * .31); this.critters.update(dt, this.player, SPOT.fire, null); this.motes.update(dt); if (this.lab.walking) this.nature(dt); T.regrow(1) }
+  /** leaves you push through and water you wade through */
+  nature(dt) {
+    const p = this.player, moving = p.speed > .5; let deep = 0; if (!this.lab) for (const b of this.flora.userData.bushes) { if (b.d.dot(p.d) < .9996) continue; const l = arc(b.d, p.d); if (l < b.r + .2) deep = Math.max(deep, 1 - l / (b.r + .3)) } else for (const q of Object.values(this.lab.items)) if (q.kind === 'bush' && arc(q.d, p.d) < .75) deep = 1
+    if (deep > .1 && moving && p.h < .5 && (this.rusT = (this.rusT || 0) - dt) < 0) { this.rusT = .24; this.sound.rustle(); this.motes.burst(p.pos.addScaledVector(p.d, .6).addScaledVector(p.f, .3), 3, { kind: 'petal', size: .06, color: ['#8fc060', '#b9d870', '#6fa04c'], life: 1.3, spread: 1.4, up: .7, grav: 1.2, spin: 3 }) } p.slow = damp(p.slow || 0, deep > .1 ? .28 : 0, 8, dt)
+    if (p.wade > .05 && p.h <= 0) { this.wadeT = (this.wadeT || 0) - dt; if (moving && this.wadeT < 0) { this.wadeT = .34; this.sound.wade(p.wade); const at = p.d.clone().multiplyScalar(R + T.WATER + .03); this.motes.burst(at.addScaledVector(p.f, .25), 7, { kind: 'dot', color: ['#e4f6f4', '#b5e0dd'], size: .045, life: .55, spread: 1.5, up: 1.5, grav: 6 }) } if (!this.wet) { this.wet = true; if (p.wade > .3) this.sound.splash() } } else if (this.wet && p.wade <= .02) this.wet = false
+  }
   hints() {
     const ui = this.ui, q = this.look, s = this.state, n = bagCount(s), a = this.at, cur = this.tools.cur, h = (...l) => ui.hint(l); if (ui.isOpen || this.fade) { h(); ui.sheep(null); return } ui.sheep(a ? null : q)
     const food = this.anyFood(), k = this.food
+    if (a?.startsWith('cairn_')) return h(['E', 'Read the old stone'])
     if (a === 'bramble') return h(['E', n + yarnCount(s) > .5 ? 'Sell to Bramble, or buy food and toys' : 'Talk to Bramble'])
     if (a === 'spin') return h(n > .05 ? ['E', 'Hold to spin your wool into yarn', this.spin] : ['', yarnCount(s) > .5 ? 'All spun. Bramble buys yarn at the striped stall.' : 'Bring wool here. Yarn sells for twice as much.'])
     if (a === 'bench') return h(['E', 'Open the workbench']); if (a === 'gate') return h(['E', DOORS.gate.open ? 'Shut the gate' : 'Open the gate']); if (a === 'door_barn') return h(['E', DOORS.barn.open ? 'Close the barn' : 'Open the barn'])
@@ -240,9 +254,9 @@ export class Game {
     if (a === 'feed') return h(s.stock.feed > .97 ? ['', 'The hay trough is full'] : food ? ['E', `Add ${FOOD[k].name} to the trough`] : ['', 'Hay trough. Bramble sells hay.']); if (a === 'water') return h(s.stock.water > .97 ? ['', 'The water trough is full'] : s.can > .03 ? ['E', 'Pour water in'] : ['', 'Fill your can at the well or the river first'])
     if (a === 'well' || a === 'river') return h(s.can > .97 ? ['', 'Your can is full'] : ['E', 'Fill the watering can']); if (a === 'bed') return h(s.hour > 17.5 || s.hour < 5.5 ? ['E', 'Sleep until morning'] : ['', 'Your bed. Sleep here after sundown.'])
     if (a === 'nest') return h(!s.egg && s.eggs ? ['E', 'Tuck in the Cloud Egg'] : ['', s.egg ? `Hatching in ${Math.ceil(s.egg.t)}` : 'A warm nest. Bramble sells Cloud Eggs.'])
-    if (q && cur === 'feed' && food) return q.friend ? h(['Click', `Feed ${FOOD[k].name}`], ['E', 'Pet']) : h(['Click', `Feed ${FOOD[k].name}`]); if (q?.friend) return h(['E', 'Pet'], ['Hold E', q.follow ? 'Stay here' : 'Come along'])
+    if (q && cur === 'feed' && food) return q.friend ? h(['Click', `Feed ${FOOD[k].name}`], ['E', 'Pet']) : h(['Click', `Feed ${FOOD[k].name}`]); if (q && cur === 'hand' && !q.friend) return h(['Click', 'Pet'], ['', q.hearts > 0 ? 'It is warming to you' : 'Hay makes friends faster']); if (q?.friend) return h(['E', 'Pet'], ['Hold E', q.follow ? 'Stay here' : 'Come along'])
     if (q && cur === 'vac' && q.wool < .1) return h(['', 'All tidy. The wool grows back.'])
-    if (!this.locked && !this.test && !this.drag) return h(['Click', this.noLock ? 'Hold and drag to look around' : 'Look around']); h(this.t < 45 && s.step < 2 ? ['', 'WASD to walk, mouse to look, Shift to hurry, Space to jump'] : ['', ''])
+    if (!this.locked && !this.test && !this.drag) return h(['Click', this.noLock ? 'Hold and drag to look around' : 'Look around']); h(this.t < 45 && s.step < 2 ? ['', 'WASD to walk, mouse to look, Shift to hurry, 1 2 3 to take out a tool'] : ['', ''])
   }
   render() { this.r.info.reset(); this.odd = !this.odd; this.r.shadowMap.autoUpdate = false; if (this.odd || this.mode !== 'play' || this.test) this.r.shadowMap.needsUpdate = true; if (this.mode !== 'title') this.grass.userData.update(this.cam); this.grass.visible = this.mode !== 'title'; this.post.render() }
 }

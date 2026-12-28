@@ -42,6 +42,8 @@ export class Sound {
   door(open) { if (!this.on) return; const c = this.c, t = c.currentTime, o = c.createOscillator(), f = c.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(open ? 92 : 128, t); o.frequency.linearRampToValueAtTime(open ? 138 : 84, t + .5); f.type = 'bandpass'; f.frequency.value = 760; f.Q.value = 7; o.connect(f); this.env(f, .055, .06, .5); o.start(t); o.stop(t + .7); this.hit(320, .1, .4, open ? .02 : .46, 'lowpass') }
   latch() { this.hit(1900, .035, .3); this.hit(760, .06, .3, .07); this.tone(210, 150, .06, .06, 'triangle', .07) }
   munch(k) { for (let i = 0; i < 4; i++) k === 'water' ? this.tone(420 + Math.random() * 120, 700, .06, .04, 'sine', i * .22) : this.hit(1500 + Math.random() * 500, .06, .12, i * .2) }
+  rustle() { for (let i = 0; i < 4; i++) this.hit(2600 + Math.random() * 2600, .06, .055, i * .035 + Math.random() * .02) }
+  wade(k = 1) { this.hit(620 + Math.random() * 200, .16, .16 * k + .05, 0, 'lowpass'); this.hit(1800, .1, .05, .05); this.tone(300 + Math.random() * 120, 620, .09, .022, 'sine', .06) }
   splash() { this.hit(1700, .25, .22); this.hit(700, .3, .2, .05); for (let i = 0; i < 4; i++) this.tone(500 + Math.random() * 400, 900, .07, .03, 'sine', .05 + i * .08) }
   thump() { this.tone(150, 42, .38, .5); this.hit(500, .35, .5, 0, 'lowpass'); this.hit(1600, .25, .12, .03) }
   pop() { this.tone(380, 1150, .09, .12) } ui() { this.tone(700, 920, .05, .035) } no() { this.tone(300, 220, .13, .06, 'triangle') } page() { this.hit(3200, .16, .07); this.hit(2100, .2, .05, .06) }

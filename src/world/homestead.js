@@ -4,7 +4,7 @@ import { V3, U, rng, patch, GLSL_NOISE, NOISE_U, damp } from '../core/util.js'
 import { R, REGIONS, WINDMILL, offset, plant, yawTo, addSolid, addWall, addRing, addFloor, terrain, arc, heightAt } from './terrain.js'
 import { spinner, barnLeaf, bed, well, pasture } from './ranch.js'
 import { Kit, MATS, at } from './kit.js'
-import { crown, LEAF } from './flora.js'
+import { crown, LEAF } from './flora-kit.js'
 
 const H = REGIONS[0].d
 export const SPOT = {} // name -> { d, matrix }
