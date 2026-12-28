@@ -19,7 +19,9 @@ Then open the address it prints. `npm run build` makes a static site in `dist/`.
 | --- | --- |
 | W A S D, mouse | walk, look |
 | Shift, Space | hurry, jump |
-| 1 2 3, Q or wheel | vacuum, watering can, food |
+| E | pick up, open, talk, pet |
+| R | put down |
+| 1 2 3, Q or wheel | the things you carry |
 | 4 or X | empty hands (or press the same number again) |
 | Left click | use what you hold |
 | Right click | swap food |
@@ -49,4 +51,4 @@ Open it from the title screen, the pause menu, or by adding `#lab` to the addres
 
 ## Credits
 
-Music: "Towball's Crossing" by [Towball](https://towball.itch.io/towballs-crossing), Creative Commons Attribution. Twelve of the 26 tracks are included, re-encoded to a smaller size. Fonts: Grandstander, Nunito, Borel and Sniglet (SIL Open Font License). Built with [Three.js](https://threejs.org).
+Music: "Towball's Crossing" by [Towball](https://towball.itch.io/towballs-crossing), Creative Commons Attribution. Twelve of the 26 tracks are included, re-encoded to a smaller size. Hand mesh: "generic-hand" from [WebXR Input Profiles](https://github.com/immersive-web/webxr-input-profiles), MIT License, Copyright (c) 2019 Amazon. Fonts: Grandstander, Nunito, Borel and Sniglet (SIL Open Font License). Built with [Three.js](https://threejs.org).

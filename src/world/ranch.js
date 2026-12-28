@@ -43,7 +43,8 @@ export const TOYS = {
   chime: { name: 'Wind Chime', cost: 380, joy: 1.2, say: 'Soft bells on the breeze. Everyone naps better.' },
   swing: { name: 'Seesaw', cost: 750, joy: 2, say: 'Two sheep minimum. Arguments guaranteed.' },
 }
-function toy(id) {
+export function eggModel() { const k = new Kit(); k.lathe([[0, 0], [.14, .02], [.21, .13], [.2, .26], [.12, .40], [0, .46]], '#f2f5f2', undefined, undefined, 1, 'matte', 28); for (const [a, y, q] of [[.4, .2, .075], [.8, .23, .06], [2.6, .14, .07], [3.0, .18, .055], [4.6, .27, .06], [5.0, .24, .05]]) k.ball(q, '#a9cbe6', [Math.cos(a) * .175, y, Math.sin(a) * .175], [1, .7, 1], 'matte', 12); return k.build() }
+export function toy(id) {
   const k = new Kit(), g = new THREE.Group()
   if (id === 'ball') { const G = new THREE.SphereGeometry(.30, 36, 26), p = G.attributes.position, a = new Float32Array(p.count * 3), c = new THREE.Color(), C = ['#ee9483', '#fdf1da', '#86c2ba', '#fdf1da', '#f4cd74', '#fdf1da'].map(x => new THREE.Color(x)); for (let i = 0; i < p.count; i++) { c.copy(Math.abs(p.getY(i)) > .275 ? C[1] : C[Math.floor((Math.atan2(p.getZ(i), p.getX(i)) / 6.2832 + .5) * 5.999)]); a.set([c.r, c.g, c.b], i * 3) } G.setAttribute('color', new THREE.BufferAttribute(a, 3)); k.add(G, '#fff') }
   if (id === 'brush') { k.cyl(.36, .42, .14, W2, [0, .07, 0], [0, 0, 0], 'matte', 30); k.cyl(.10, .11, 1.25, W1, [0, .72, 0], [0, 0, 0], 'matte', 20); for (let j = 0; j < 6; j++) k.torus(.155, .055, j % 2 ? '#f0b8a8' : '#fbf1de', [0, .36 + j * .115, 0], [Math.PI / 2, 0, 0], 'matte'); k.ball(.15, CORAL, [0, 1.40, 0], [1, .8, 1]) }

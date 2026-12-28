@@ -96,10 +96,13 @@ function campfire() {
   for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283; k.cyl(.055, .065, .62, '#5f3a22', [Math.cos(a) * .15, .2, Math.sin(a) * .15], [Math.sin(a) * .85, 0, -Math.cos(a) * -.85], 'matte', 10) }
   for (const [a, l] of [[.6, 1.3], [2.5, 1.2], [4.4, 1.1]]) { const x = Math.cos(a) * 1.55, z = Math.sin(a) * 1.55; k.push([x, .2, z], [0, -a, 0]); k.cyl(.2, .2, l, '#8a5733', [0, 0, 0], [Math.PI / 2, 0, 0], 'matte', 16); for (const s of [-1, 1]) k.cyl(.165, .165, .02, '#e0b479', [0, 0, s * (l / 2 + .003)], [Math.PI / 2, 0, 0], 'matte', 16); k.pop() }
   g.add(k.build())
-  const fm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { ...NOISE_U, uTime: U.uTime, uNight: U.uNight }, vertexShader: 'varying vec2 v; uniform float uTime; void main(){ v=uv; vec3 p=position; float s=uv.y*uv.y; p.x+=sin(uTime*5.+uv.y*5.+position.z*9.)*.06*s; p.z+=cos(uTime*4.3+uv.y*4.)*.05*s; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }',
-    fragmentShader: `varying vec2 v; uniform float uTime,uNight; ${GLSL_NOISE} void main(){ float n=vnoise(vec3(v.x*5.,v.y*3.-uTime*2.6,uTime*.8))*.65+vnoise(vec3(v.x*11.,v.y*7.-uTime*4.,2.))*.35; float w=1.-abs(v.x-.5)*2.; float a=smoothstep(.0,.5,w-(v.y*.95)+n*.62-.15)*(1.-smoothstep(.65,1.,v.y)); vec3 c=mix(vec3(1.,.22,.02),vec3(1.,.78,.25),smoothstep(.25,.95,a+n*.3-v.y*.35)); gl_FragColor=vec4(c*a*(1.5+uNight*.8),a); }` })
+  const fm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { ...NOISE_U, uTime: U.uTime, uNight: U.uNight, uK: { value: 1 } }, vertexShader: 'varying vec2 v; uniform float uTime,uK; void main(){ v=uv; vec3 p=position; p.y=.1+(p.y-.1)*uK; float s=uv.y*uv.y; p.x+=sin(uTime*5.+uv.y*5.+position.z*9.)*.06*s; p.z+=cos(uTime*4.3+uv.y*4.)*.05*s; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }',
+    fragmentShader: `varying vec2 v; uniform float uTime,uNight,uK; ${GLSL_NOISE} void main(){ float n=vnoise(vec3(v.x*5.,v.y*3.-uTime*2.6,uTime*.8))*.65+vnoise(vec3(v.x*11.,v.y*7.-uTime*4.,2.))*.35; float w=1.-abs(v.x-.5)*2.; float a=smoothstep(.0,.5,w-(v.y*.95)+n*.62-.15)*(1.-smoothstep(.65,1.,v.y)); vec3 c=mix(vec3(1.,.22,.02),vec3(1.,.78,.25),smoothstep(.25,.95,a+n*.3-v.y*.35)); a*=smoothstep(0.,.35,uK); gl_FragColor=vec4(c*a*(1.5+uNight*.8),a); }` })
   for (let i = 0; i < 3; i++) { const p = new THREE.PlaneGeometry(.75, 1.0, 6, 10); p.translate(0, .58, 0); const m = new THREE.Mesh(p, fm); m.rotation.y = i * Math.PI / 3; m.renderOrder = 5; g.add(m) }
-  const l = new THREE.PointLight('#ffb067', 6, 13, 1.7); l.position.y = .9; g.add(l); g.userData = { light: l }; return g
+  const l = new THREE.PointLight('#ffb067', 6, 13, 1.7); l.position.y = .9; g.add(l)
+  // the bed of coals glows while it burns and goes grey when it is out
+  const coal = new THREE.Mesh(new THREE.CircleGeometry(.40, 30).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#e8642a', transparent: true, opacity: .8 })); coal.position.y = .062; g.add(coal)
+  g.userData = { light: l, coal, flame: fm.uniforms.uK, lit: true, k: 1 }; return g
 }
 
 function sunflowers(seed = 1, n = 5) {
@@ -182,7 +185,7 @@ export function buildHomestead() {
     wm.userData.sails.rotation.z -= dt * .34; wm.userData.stone.rotation.y += dt * .5
     for (const D of Object.values(DOORS)) { D.k = damp(D.k, D.open ? 1 : 0, 6, dt); D.shake = Math.max(0, (D.shake || 0) - dt); for (const l of D.leaves) l.o.rotation.y = l.sign * (l.max * D.k + (D.shake ? Math.abs(Math.sin(D.shake * 40)) * .045 : 0)); D.walls?.forEach(w => { w.on = !D.open }); if (D.ring) D.ring.open = D.open }
     { const mill = playerPos.angleTo(wd) < playerPos.angleTo(SPOT.barn.d); lampB.position.copy(mill ? lampM : lampH); lampB.intensity = (mill ? 7 : 8) + U.uNight.value * 3 } // one lamp serves whichever room you are near
-    const f = SPOT.fire.g.userData.light; f.intensity = (1.6 + U.uNight.value * 9) * (.85 + .15 * Math.sin(t * 11) * Math.sin(t * 7.3) + .1 * Math.sin(t * 23))
+    const F = SPOT.fire.g.userData, f = F.light; F.k = damp(F.k, F.lit ? 1 : 0, F.lit ? 1.6 : 5, dt); F.flame.value = F.k; F.coal.material.color.setRGB(.16 + .72 * F.k, .15 + .17 * F.k, .16 - .02 * F.k); f.intensity = F.k * (1.6 + U.uNight.value * 9) * (.85 + .15 * Math.sin(t * 11) * Math.sin(t * 7.3) + .1 * Math.sin(t * 23))
     const b = br.userData; b.head.rotation.z = Math.sin(t * .9) * .05; b.head.position.y = 1.12 + Math.sin(t * 2) * .012; b.armR.rotation.x = b.talk ? Math.sin(t * 9) * .35 - .3 : Math.sin(t * 1.3) * .06; b.armL.rotation.x = Math.sin(t * 1.1 + 1) * .06
     const p = br.worldToLocal(playerPos.clone()); const want = p.length() < 7 ? Math.atan2(p.x, p.z) : 0; b.head.rotation.y = damp(b.head.rotation.y, Math.max(-.9, Math.min(.9, want)), 5, dt)
   }

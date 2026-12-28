@@ -15,7 +15,7 @@ const paint = (key, extra = '') => ({ key, uniforms: { uRim: U.uRim }, pars: 'at
 const lam = (o) => new THREE.MeshLambertMaterial({ vertexColors: true, ...o })
 const matte = patch(lam(), paint('matte'))
 export const MATS = { matte, plaster: matte, gloss: matte, satin: matte, metal: matte,
-  wood: patch(lam(), paint('wood', `vec3 q=vG.xyz+vG.w*17.; float g=vnoise(vec3(q.x*15.+vnoise(q*vec3(3.,1.,3.))*1.6,q.y*1.0,q.z*15.)); float fd=1.-smoothstep(.02,.10,length(fwidth(vO))); c*=1.-.17*smoothstep(.52,.74,g)*fd; c*=.95+.10*vG.w;`)),
+  wood: patch(lam(), paint('wood', `vec3 q=vG.xyz+vG.w*17.; float g=vnoise(vec3(q.x*15.+vnoise(q*vec3(3.,1.,3.))*1.6,q.y*1.0,q.z*15.)); float fd=1.-smoothstep(.035,.16,length(fwidth(vO))); c*=1.-.17*smoothstep(.52,.74,g)*fd; c*=.95+.10*vG.w;`)),
   stone: patch(lam(), paint('stone', `float m=vnoise(vO*7.); c*=.93+.13*smoothstep(.35,.65,m); c=mix(c,c*vec3(.90,1.02,.84),smoothstep(.55,.8,vnoise(vO*3.1+9.))*.6);`)),
   glow: lam(),
   ink: new THREE.MeshBasicMaterial({ vertexColors: true }), // eyes: the same soft black in any light

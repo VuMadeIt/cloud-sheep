@@ -31,8 +31,11 @@ Each item can be pasted into a fresh Claude Code session on its own.
 
 - [x] **21b. Trees, round two.** From the owner's picks: oak 2, cherry 5, maple 2, pine 7 (crooked and straight), willow 5. Seven relatives of each, all growing mixed. Wisteria removed.
 
+- [x] **21c. Plants, round three.** One tree family in three skins, liked bushes and flowers only, three regions, same detail near and far.
+- [x] **21d. Hands and carrying.** Real hand mesh, bucket, basket and vacuum as world objects, slots to buy, water puts out fire, picture hotbar, one pill style.
+
 ## Up next
-- [ ] **21c. Bushes and flowers, round two.** Same treatment once the owner picks favourites. Then sheep, props and buildings if wanted.
+- [ ] **21e. Design round for sheep, props and buildings.** Same seven-version lab once the owner asks.
 - [ ] **22. Real-machine tuning.** Play for ten minutes on the owner's laptop. Note anything that feels too slow, too dear or too easy. Adjust `state.js` prices and `flock.js` growth and love rates.
 - [ ] **23. More villagers.** One per region with a line of dialogue, a small request and a shelf of one special item. Reuse the `bramble()` pattern in `homestead.js`.
 - [ ] **24. Decorating.** Buy fences, lamps, flower beds and place them in the yard.

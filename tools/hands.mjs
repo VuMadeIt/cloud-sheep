@@ -1,0 +1,13 @@
+// Turns the right hand of the open-source WebXR "generic-hand" (MIT, github.com/immersive-web/webxr-input-profiles)
+// into src/player/hand-data.js.   npm pack @webxr-input-profiles/assets, unpack, then: node tools/hands.mjs path/to/generic-hand/right.glb
+import fs from 'fs'
+const b = fs.readFileSync(process.argv[2]), n = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + n)), bin = b.subarray(20 + n + 8)
+const acc = (i) => { const a = j.accessors[i], v = j.bufferViews[a.bufferView], o = (v.byteOffset || 0) + (a.byteOffset || 0), w = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type], T = { 5126: Float32Array, 5123: Uint16Array, 5121: Uint8Array }[a.componentType]; return new T(bin.buffer.slice(bin.byteOffset + o, bin.byteOffset + o + a.count * w * T.BYTES_PER_ELEMENT)) }
+const pr = j.meshes[0].primitives[0], P = acc(pr.attributes.POSITION), J = acc(pr.attributes.JOINTS_0), W = acc(pr.attributes.WEIGHTS_0), I = acc(pr.indices), sk = j.skins[0].joints.map(i => j.nodes[i])
+// fingers along -z, palm down -y, thumb on -x, origin in the middle of the palm; seams welded
+const map = (x, y, z) => [z - .012, x - .034, y], key = new Map(), re = [], pos = [], jo = [], we = []
+for (let i = 0; i < P.length / 3; i++) { const q = map(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]), k = q.map(v => Math.round(v * 1e5)).join(); if (!key.has(k)) { key.set(k, pos.length / 3); pos.push(...q.map(v => Math.round(v * 2e5))); jo.push(...J.subarray(i * 4, i * 4 + 4)); we.push(...[0, 1, 2, 3].map(c => Math.round((W instanceof Float32Array ? W[i * 4 + c] : W[i * 4 + c] / (W instanceof Uint8Array ? 255 : 65535)) * 255))) } re.push(key.get(k)) }
+const idx = []; for (let i = 0; i < I.length; i += 3) { const t = [re[I[i]], re[I[i + 1]], re[I[i + 2]]]; if (new Set(t).size === 3) idx.push(...t) }
+const e = (A, T) => Buffer.from(new T(A).buffer).toString('base64'), joints = Object.fromEntries(sk.map((q, i) => [q.name, [i, ...map(...q.translation).map(v => +v.toFixed(5))]]))
+fs.writeFileSync('src/player/hand-data.js', `// Hand mesh from the WebXR Input Profiles "generic-hand", MIT License, Copyright (c) 2019 Amazon. Made by tools/hands.mjs\nexport const JOINTS = ${JSON.stringify(joints)}\nexport const POS = '${e(pos, Int16Array)}'\nexport const JO = '${e(jo, Uint8Array)}'\nexport const WE = '${e(we, Uint8Array)}'\nexport const IDX = '${e(idx, Uint16Array)}'\n`)
+const mm = [0, 1, 2].map(c => [Math.min(...pos.filter((_, i) => i % 3 === c)) / 2e5, Math.max(...pos.filter((_, i) => i % 3 === c)) / 2e5]); console.log('verts', pos.length / 3, 'tris', idx.length / 3, 'box', mm, fs.statSync('src/player/hand-data.js').size)

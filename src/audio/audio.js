@@ -45,6 +45,10 @@ export class Sound {
   rustle() { for (let i = 0; i < 4; i++) this.hit(2600 + Math.random() * 2600, .06, .055, i * .035 + Math.random() * .02) }
   wade(k = 1) { this.hit(620 + Math.random() * 200, .16, .16 * k + .05, 0, 'lowpass'); this.hit(1800, .1, .05, .05); this.tone(300 + Math.random() * 120, 620, .09, .022, 'sine', .06) }
   splash() { this.hit(1700, .25, .22); this.hit(700, .3, .2, .05); for (let i = 0; i < 4; i++) this.tone(500 + Math.random() * 400, 900, .07, .03, 'sine', .05 + i * .08) }
+  hiss() { this.hit(5200, 1.5, .30, 0, 'highpass'); this.hit(2400, .9, .24, .04); this.hit(700, .35, .3, 0, 'lowpass'); for (let i = 0; i < 7; i++) this.hit(1500 + Math.random() * 2500, .05, .12, .2 + Math.random() * 1.1) }
+  match() { this.hit(4200, .16, .22); this.hit(2600, .3, .12, .12); this.hit(420, .5, .16, .35, 'lowpass') }
+  setDown(id) { if (id === 'basket') { this.hit(1500, .07, .2); this.hit(700, .09, .2, .02) } else if (id === 'bucket') { this.hit(420, .09, .42, 0, 'lowpass'); this.tone(190, 130, .09, .07); this.hit(2100, .05, .12, .07) } else { this.hit(300, .1, .45, 0, 'lowpass'); this.hit(1300, .06, .2, .03) } }
+  pickUp(id) { this.hit(id === 'basket' ? 1700 : 900, .06, .2); this.tone(260, 420, .08, .04, 'triangle', .03); if (id === 'bucket') this.hit(2600, .06, .1, .09) }
   thump() { this.tone(150, 42, .38, .5); this.hit(500, .35, .5, 0, 'lowpass'); this.hit(1600, .25, .12, .03) }
   pop() { this.tone(380, 1150, .09, .12) } ui() { this.tone(700, 920, .05, .035) } no() { this.tone(300, 220, .13, .06, 'triangle') } page() { this.hit(3200, .16, .07); this.hit(2100, .2, .05, .06) }
   fanfare(n = 5) { const s = [0, 4, 7, 12, 16, 19]; for (let i = 0; i < n; i++) this.bell(659 * 2 ** (s[i] / 12), .07, i * .09, 1.4) }

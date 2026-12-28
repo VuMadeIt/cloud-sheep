@@ -20,8 +20,8 @@ export function dabs(list, pal, lite, { wide = .46, sway = 1, cup = .1, tip = .6
 export function blades(list, pal, { wide = .40, fold = .06, rib = .22, sway = 1 } = {}) {
   const P = [], Nn = [], C = [], S = [], rm = ramp(pal), c = new THREE.Color(), cr = new THREE.Color(), b = new V3(), v = new V3(), nn = new V3(), pale = ramp(pal)(1, new THREE.Color())
   for (const l of list) { b.crossVectors(l.n, l.a).normalize(); const sn = l.sn || l.n, sw = (l.w ?? 1) * sway, pt = (x, y, h) => v.copy(l.p).addScaledVector(b, x * l.s).addScaledVector(l.a, y * l.s).addScaledVector(l.n, h * l.s)
-    for (const d of [-1, 1]) { const tris = [[0, 0, 0], [d, 1, 0], [0, 2, 0], [0, 2, 0], [d, 1, 0], [d, 3, 0], [0, 2, 0], [d, 3, 0], [0, 4, 0], [0, 4, 0], [d, 3, 0], [0, 5, 0]], at = { 0: [0, -.48, 0], 1: [d * wide * .86, -.24, fold * .8], 2: [0, -.14, 0], 3: [d * wide, .16, fold], 4: [0, .22, .02], 5: [0, .56, -.03] }
-      nn.copy(sn).addScaledVector(b, -d * .20).normalize(); for (const [, k] of tris) { pt(...at[k]); P.push(v.x, v.y, v.z); Nn.push(nn.x, nn.y, nn.z); rm(clamp(l.t + d * .03 + (k === 5 ? .06 : 0)), c); if (k === 0 || k === 2 || k === 4) c.lerp(pale, rib); C.push(c.r, c.g, c.b); S.push(sw) } } }
+    for (const d of [-1, 1]) { const tris = [0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5, 4, 5, 6], at = [[0, -.48, 0], [d * wide * .74, -.29, fold * .8], [0, -.10, 0], [d * wide, .03, fold], [0, .22, .02], [d * wide * .70, .34, fold * .7], [0, .53, -.03]]
+      nn.copy(sn).addScaledVector(b, -d * .20).normalize(); for (const k of tris) { pt(...at[k]); P.push(v.x, v.y, v.z); Nn.push(nn.x, nn.y, nn.z); rm(clamp(l.t + d * .03 + (k > 4 ? .05 : 0)), c); if (k % 2 === 0 && k < 6) c.lerp(pale, rib); C.push(c.r, c.g, c.b); S.push(sw) } } }
   return pack(P, Nn, C, S)
 }
 export function solid(geo, col, m, sway = .6, shade = .25) {
@@ -63,7 +63,7 @@ export const TEX = {
   /** masses of tiny leaves, soft as moss */
   fine: (bl, pal, r, lite, o = {}) => TEX.leaves(bl, pal, r, lite, { n: 11000, s: .088, wide: .5, lift: .9, ...o, ...(lite ? { n: 7000, s: .105 } : {}) }),
   /** big bold folded leaves */
-  big: (bl, pal, r, lite, { n = 400, s = .25, wide = .42, lift = .5, down: dn = .35, fold, rib, var: va = .10 } = {}) => { const c = ctr(bl); return [...hearts(bl, pal, .84, .16), blades(skin(bl, n, r).map(q => { const a = tang(q.d, r).addScaledVector(q.d, r() * lift).addScaledVector(down(q.d), dn).normalize(); return { p: q.p, n: q.d.clone().addScaledVector(a, -q.d.dot(a)).normalize(), a, s: s * (.72 + r() * .6), t: clamp(q.t + (r() - .5) * va * 2), sn: soft(q, c) } }), pal, { wide, fold, rib })] },
+  big: (bl, pal, r, lite, { n = 360, s = .25, wide = .42, lift = .5, down: dn = .35, fold, rib, var: va = .10 } = {}) => { const c = ctr(bl); return [...hearts(bl, pal, .84, .16), blades(skin(bl, n, r).map(q => { const a = tang(q.d, r).addScaledVector(q.d, r() * lift).addScaledVector(down(q.d), dn).normalize(); return { p: q.p, n: q.d.clone().addScaledVector(a, -q.d.dot(a)).normalize(), a, s: s * (.72 + r() * .6), t: clamp(q.t + (r() - .5) * va * 2), sn: soft(q, c) } }), pal, { wide, fold, rib })] },
   /** a few very big, bold leaves */
   bold: (bl, pal, r, lite, o = {}) => TEX.leaves(bl, pal, r, lite, { n: 1250, s: .36, wide: .40, lift: .9, ...o }),
   /** five-pointed maple leaves */
