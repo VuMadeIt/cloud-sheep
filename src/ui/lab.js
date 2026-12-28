@@ -27,7 +27,7 @@ export class Lab {
   }
   look(i) { this.sel = i; this.zoom = 1; if (i === null) { this.yaw = 0; this.el = { tree: .10, bush: .24, flower: .42 }[this.kind.kind] } else if (this.kind.kind === 'flower') this.el = .42; else this.el = .16; this.cards(true) }
   ui() {
-    const e = this.box = document.createElement('div'); e.id = 'lab'; e.innerHTML = `<aside class="labp"><h2>Design Lab</h2><p>Seven versions of each plant. Pick the ones you like and they grow in your world.</p><div class="labl"></div><button class="btn quiet" data-copy>Copy my picks</button></aside>
+    const e = this.box = document.createElement('div'); e.id = 'lab'; e.innerHTML = `<aside class="labp"><h2>Design Lab</h2><p>Seven versions of each plant. The ones marked ✓ grow in your world, mixed together.</p><div class="labl"></div><button class="btn quiet" data-copy>Copy my picks</button></aside>
       <div class="labt pill"><b></b><input type="range" min="5" max="23.900" step=".05" aria-label="Time of day"><span class="labc"></span></div><div class="tags"></div>
       <div class="labb"><button class="btn alt" data-walk>Walk around</button><button class="btn" data-back>Back to the game</button></div><div class="labv"></div>`
     document.body.append(e); this.panelW = e.querySelector('.labp').getBoundingClientRect().right; const g = this.g, t = e.querySelector('input'); t.value = g.state.hour; t.oninput = () => { g.state.hour = +t.value; t.blur() }

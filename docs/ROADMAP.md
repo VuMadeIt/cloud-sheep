@@ -29,8 +29,10 @@ Each item can be pasted into a fresh Claude Code session on its own.
 - [x] **20. Freedom.** Empty hands, walk through bushes, wade rivers, readable region stones.
 - [x] **21. Balance pass.** Price curve, trough portions, off-screen care, slower pasture lambs.
 
+- [x] **21b. Trees, round two.** From the owner's picks: oak 2, cherry 5, maple 2, pine 7 (crooked and straight), willow 5. Seven relatives of each, all growing mixed. Wisteria removed.
+
 ## Up next
-- [ ] **21b. Design round two.** Take the owner's picks from the Design Lab, set them as `DEFAULT`, and make new versions around the ones they liked. Then do the same for sheep, props and buildings if wanted.
+- [ ] **21c. Bushes and flowers, round two.** Same treatment once the owner picks favourites. Then sheep, props and buildings if wanted.
 - [ ] **22. Real-machine tuning.** Play for ten minutes on the owner's laptop. Note anything that feels too slow, too dear or too easy. Adjust `state.js` prices and `flock.js` growth and love rates.
 - [ ] **23. More villagers.** One per region with a line of dialogue, a small request and a shelf of one special item. Reuse the `bramble()` pattern in `homestead.js`.
 - [ ] **24. Decorating.** Buy fences, lamps, flower beds and place them in the yard.
