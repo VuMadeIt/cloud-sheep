@@ -26,7 +26,7 @@ function barn() {
     const y1 = top(x); k.box(pw * .95, y1 - .2, .1, RED, [x, .2 + (y1 - .2) / 2, z], [0, 0, 0], 'matte', .025, .16) }
   for (const s of [-1, 1]) for (let i = 0; i < 13; i++) k.box(.1, h - .15, D / 13 * .95, RED, [s * W / 2, .2 + (h - .15) / 2, -D / 2 + (i + .5) * D / 13], [0, 0, 0], 'matte', .025, .16)
   // a real room: board floor, tie beams, inner lining
-  for (let i = 0; i < 12; i++) k.box((W - .1) / 12 * .97, .05, D - .1, '#c89f6e', [-W / 2 + .05 + (i + .5) * (W - .1) / 12, .205, 0], [0, 0, 0], 'matte', .012, .08); for (const z of [-1.2, .5]) k.box(W - .1, .13, .13, '#9a7450', [0, h + .02, z], [0, 0, 0], 'matte', .03); for (const s of [-1, 1]) k.box(.05, h - .2, D - .15, '#d9b98c', [s * (W / 2 - .08), .2 + (h - .2) / 2, 0], [0, 0, 0], 'matte', .01); k.box(W - .15, h + .5, .05, '#d9b98c', [0, .2 + (h + .5) / 2, -D / 2 + .08], [0, 0, 0], 'matte', .01)
+  for (let i = 0; i < 12; i++) k.box((W - .1) / 12 * .97, .05, D - .1, '#c89f6e', [-W / 2 + .05 + (i + .5) * (W - .1) / 12, .205, 0], [0, 0, 0], 'matte', .012, .08); for (const z of [-1.2, .5]) k.box(W - .1, .13, .13, '#9a7450', [0, h + .02, z], [0, 0, 0], 'matte', .03); for (const s of [-1, 1]) k.box(.05, h - .2, D - .15, '#ecd3a8', [s * (W / 2 - .08), .2 + (h - .2) / 2, 0], [0, 0, 0], 'matte', .01); k.box(W - .15, h + .5, .05, '#ecd3a8', [0, .2 + (h + .5) / 2, -D / 2 + .08], [0, 0, 0], 'matte', .01)
   for (const s of [-1, 1]) { k.box(.2, h + .1, .2, CREAM, [s * W / 2, .25 + h / 2, D / 2 + .02], [0, 0, 0], 'matte', .03); k.box(.2, h + .1, .2, CREAM, [s * W / 2, .25 + h / 2, -D / 2 - .02], [0, 0, 0], 'matte', .03) }
   for (const s of [-1, 1]) k.box(.17, 2.25, .2, CREAM, [s * .86, 1.32, D / 2 + .05], [0, 0, 0], 'matte', .03); k.box(2.0, .2, .22, CREAM, [0, 2.45, D / 2 + .06], [0, 0, 0], 'matte', .04)
   // roof: overlapping slate shingles, a bit wonky
@@ -163,7 +163,7 @@ export function buildHomestead() {
     for (const [r, y, c] of [[1.0, .012, '#e3a18f'], [.80, .02, '#f6e3c0'], [.52, .028, '#8fc0b4']]) k.cyl(r, r, .02, c, [.2, y, .1], [0, 0, 0], 'satin', 48)
     k.cyl(.012, .012, .8, DARK, [.2, 3.05, .1], [0, 0, 0], 'satin', 6); k.cyl(.11, .14, .24, '#ffd27a', [.2, 2.55, .1], [0, 0, 0], 'glow', 16); k.cyl(.03, .19, .12, '#8593b4', [.2, 2.72, .1], [0, 0, 0], 'satin', 20); k.cyl(.02, .02, 1.6, DARK, [-2.05, 2.5, .75], [0, 0, 0], 'satin', 6); k.lathe([[.20, 0], [.12, .14], [.03, .17]], '#e08a6c', [-2.05, 1.55, .75], undefined, 1, 'satin', 24); k.ball(.07, '#ffd27a', [-2.05, 1.58, .75], 1, 'glow')
     const o = k.build(); o.applyMatrix4(bm.clone().multiply(new THREE.Matrix4().makeTranslation(0, .305, 0))); root.add(o); addSolid(loc(2.2, 1.3), .5); addSolid(loc(2.2, 2.1), .5) }
-  const lampB = new THREE.PointLight('#ffc27a', 5, 8.5, 1.5); lampB.position.copy(new V3(.2, 2.5, .1).applyMatrix4(bm)); root.add(lampB)
+  const lampB = new THREE.PointLight('#ffc27a', 5, 8.5, 1.5); const lampH = new V3(.2, 2.45, .1).applyMatrix4(bm), lampM = new V3(); lampB.position.copy(lampH); root.add(lampB)
   // ---- the yard
   const sp = place(root, 'spin', spinner(), .9, -7.4); for (const x of [-.95, 0, .95]) solidLocal('spin', x, 0, .72)
   place(root, 'stall', stall(), -6.0, -4.0); for (const x of [-1.6, -.8, 0, .8, 1.6]) solidLocal('stall', x, .5, .6)
@@ -173,7 +173,7 @@ export function buildHomestead() {
   place(root, 'lamp1', lamp(), -2.9, -6.6, { solid: .15 }); place(root, 'lamp2', lamp(), -5.4, 3.9, { solid: .15 }); place(root, 'lamp3', lamp(), 2.9, 6.3, { solid: .15 }); place(root, 'lamp4', lamp(), 2.6, -6.4, { solid: .15, turn: 1 })
   fence(root, [[-2.0, -9.6], [.8, -10.1], [3.2, -10.1]]); fence(root, [[-8.8, -6.2], [-9.9, -3.4], [-9.9, -.8]]); fence(root, [[11.4, -3.2], [11.6, .2], [10.6, 3.0]]); pasture(root, SPOT, DOORS)
   // ---- the windmill
-  const WS = 1.4, wd = WINDMILL, yaw = yawTo(wd, H) + .12, m = plant(wd, yaw, WS, .05), wm = windmill(), w0 = plant(wd, yaw, 1, .05), wl = (x, z) => new V3(x, 0, z).applyMatrix4(w0).normalize(); at(wm, m); root.add(wm); SPOT.windmill = { d: wd, m, g: wm }; addFloor(w0, { r: 2.0, y: .315 * WS })
+  const WS = 1.4, wd = WINDMILL, yaw = yawTo(wd, H) + .12, m = plant(wd, yaw, WS, .05), wm = windmill(), w0 = plant(wd, yaw, 1, .05), wl = (x, z) => new V3(x, 0, z).applyMatrix4(w0).normalize(); at(wm, m); root.add(wm); SPOT.windmill = { d: wd, m, g: wm }; lampM.set(.3, 3.0, .6).applyMatrix4(w0); addFloor(w0, { r: 2.0, y: .315 * WS })
   DOORS.mill = { open: false, k: 0, locked: true, leaves: [{ o: wm.userData.leaf, sign: -1, max: 1.9 }], ring: addRing(w0, 1.82, 2.2, .66) }; SPOT.door_mill = { d: wl(0, 2.2) }; SPOT.mill = { d: wl(-.25, -.6) }; addSolid(SPOT.mill.d, .72); addSolid(wl(1.1, -.7), .4)
   { const k = sunflowers(17, 4); at(k, w0.clone().multiply(new THREE.Matrix4().makeTranslation(-2.3, 0, 1.7))); root.add(k); const k2 = sunflowers(23, 3); at(k2, w0.clone().multiply(new THREE.Matrix4().makeTranslation(2.3, 0, 1.6))); root.add(k2) }
   const cols = { rise: '#ffd84d', clover: '#9be08a', blossom: '#ffb3d6', moor: '#a7c4ef', star: '#c9b3ff' }
@@ -181,7 +181,7 @@ export function buildHomestead() {
   root.userData.update = (dt, t, playerPos) => {
     wm.userData.sails.rotation.z -= dt * .34; wm.userData.stone.rotation.y += dt * .5
     for (const D of Object.values(DOORS)) { D.k = damp(D.k, D.open ? 1 : 0, 6, dt); D.shake = Math.max(0, (D.shake || 0) - dt); for (const l of D.leaves) l.o.rotation.y = l.sign * (l.max * D.k + (D.shake ? Math.abs(Math.sin(D.shake * 40)) * .045 : 0)); D.walls?.forEach(w => { w.on = !D.open }); if (D.ring) D.ring.open = D.open }
-    lampB.intensity = 3.2 + U.uNight.value * 5
+    { const mill = playerPos.angleTo(wd) < playerPos.angleTo(SPOT.barn.d); lampB.position.copy(mill ? lampM : lampH); lampB.intensity = (mill ? 7 : 8) + U.uNight.value * 3 } // one lamp serves whichever room you are near
     const f = SPOT.fire.g.userData.light; f.intensity = (1.6 + U.uNight.value * 9) * (.85 + .15 * Math.sin(t * 11) * Math.sin(t * 7.3) + .1 * Math.sin(t * 23))
     const b = br.userData; b.head.rotation.z = Math.sin(t * .9) * .05; b.head.position.y = 1.12 + Math.sin(t * 2) * .012; b.armR.rotation.x = b.talk ? Math.sin(t * 9) * .35 - .3 : Math.sin(t * 1.3) * .06; b.armL.rotation.x = Math.sin(t * 1.1 + 1) * .06
     const p = br.worldToLocal(playerPos.clone()); const want = p.length() < 7 ? Math.atan2(p.x, p.z) : 0; b.head.rotation.y = damp(b.head.rotation.y, Math.max(-.9, Math.min(.9, want)), 5, dt)

@@ -4,11 +4,11 @@ import { V3, clamp, damp, lerp } from '../core/util.js'
 import { Kit } from '../world/kit.js'
 
 const GLOVE = '#ecd7b0', SLEEVE = '#dd9a78', RED = '#d4715e', CREAM = '#f7e9cc', STEEL = '#a9b3bd'
-function hand(k, p, rot, s = 1, open = false) { // chunky garden glove
+function hand(k, p, rot, s = 1, open = false, len = .34) { // chunky garden glove
   k.push(p, rot, s); k.ball(.06, GLOVE, [0, 0, 0], [1.02, .72, 1.12], 'matte', 28)
   for (let i = 0; i < 4; i++) { const x = -.042 + i * .028; if (open) k.tube([[x, .01, -.04], [x * 1.1, .02, -.085], [x * 1.15, .045, -.115]], .0165, GLOVE, 'matte', 14, 14); else k.tube([[x, .028, -.030], [x, .034, -.068], [x, -.002, -.086], [x, -.030, -.064]], .0175, GLOVE, 'matte', 16, 14) }
   k.tube(open ? [[-.05, 0, .0], [-.085, .02, -.03], [-.095, .045, -.055]] : [[-.048, .0, .01], [-.066, .022, -.03], [-.045, .032, -.065]], .019, GLOVE, 'matte', 14, 14)
-  k.torus(.052, .016, '#c4a56f', [0, 0, .062], [0, 0, 0], 'matte'); k.cyl(.052, .085, .34, SLEEVE, [0, -.012, .235], [Math.PI / 2 - .08, 0, 0], 'satin', 30); k.pop()
+  k.torus(.052, .016, '#c4a56f', [0, 0, .062], [0, 0, 0], 'matte'); k.cyl(.052, .085, len, SLEEVE, [0, -.012, .065 + len / 2], [Math.PI / 2 - .08, 0, 0], 'satin', 30); k.pop()
 }
 // squeeze depth so hands never poke through a sheep that wanders into your face
 const tops = new Map()
@@ -39,14 +39,14 @@ export class Tools {
     // --- watering can
     const w = this.can = new THREE.Group(), ck = new Kit(), TEAL = '#7fb8b2', PALE = '#f4e6c6'; ck.lathe([[0, -.095], [.098, -.093], [.106, -.08], [.098, .06], [.088, .078], [.078, .080]], TEAL, [0, 0, 0], undefined, 1, 'matte', 40); ck.lathe([[.078, .080], [.074, .074], [.074, .05], [0, .05]], '#5f9a98', [0, 0, 0], undefined, 1, 'matte', 40); for (const y of [-.055, .035]) ck.torus(.1015 - (y > 0 ? .003 : 0), .006, PALE, [0, y, 0], [Math.PI / 2, 0, 0], 'matte')
     ck.tube([[0, -.045, -.09], [0, -.02, -.16], [0, .055, -.235], [0, .085, -.265]], .019, TEAL, 'matte', 20, 14); ck.push([0, .093, -.275], [-.85, 0, 0]); ck.lathe([[.02, -.02], [.048, .022], [.046, .030], [0, .034]], PALE, undefined, undefined, 1, 'matte', 28); for (let i = 0; i < 7; i++) { const a = i / 6 * 6.283; ck.ball(.0055, '#6b8f8c', i === 6 ? [0, .034, 0] : [Math.cos(a) * .025, .033, Math.sin(a) * .025]) } ck.pop()
-    ck.tube([[0, .06, .075], [0, .135, .085], [0, .165, .02], [0, .125, -.055], [0, .07, -.07]], .0125, PALE, 'matte', 26, 12); hand(ck, [0, .165, .055], [-.25, 0, 0], .92); w.add(ck.build()); this.rose = new THREE.Object3D(); this.rose.position.set(0, .115, -.295); w.add(this.rose)
+    ck.tube([[0, .06, .075], [0, .135, .085], [0, .165, .02], [0, .125, -.055], [0, .07, -.07]], .0125, PALE, 'matte', 26, 12); hand(ck, [0, .165, .055], [1.12, .50, 0], .84, false, .85); w.add(ck.build()); this.rose = new THREE.Object3D(); this.rose.position.set(0, .115, -.295); w.add(this.rose); w.scale.setScalar(.72)
     // --- feed
     const f = this.feed = new THREE.Group(), fk2 = new Kit(); hand(fk2, [0, 0, 0], [.25, .1, 0], 1.12, true); f.add(fk2.build()); this.foods = {}
     { const h = new Kit(); for (let i = 0; i < 34; i++) h.box(.006, .006, .13, i % 2 ? '#e9c84f' : '#c9a02f', [(Math.random() - .5) * .07, .062 + Math.random() * .035, -.03 + (Math.random() - .5) * .04], [(Math.random() - .5) * .9, Math.random() * 3, 0], 'matte', .002); this.foods.hay = h.build()
       const a = new Kit(); a.lathe([[0, 0], [.03, .002], [.046, .03], [.044, .058], [.024, .073], [0, .066]], '#e23a34', [0, .048, -.03], undefined, 1, 'gloss', 22); a.cyl(.003, .003, .03, '#6b452a', [0, .128, -.03], [0, 0, .2], 'matte', 6); a.ball(.016, '#6cc04a', [.016, .133, -.03], [1.3, .3, .7], 'satin', 8); this.foods.apple = a.build()
       const c = new Kit(); c.cyl(.052, .044, .035, '#e6b877', [0, .066, -.03], [0, 0, 0], 'matte', 20); c.lathe([[.055, 0], [.052, .02], [.03, .038], [0, .044]], '#fff4e2', [0, .082, -.03], undefined, 1, 'satin', 20); for (let i = 0; i < 3; i++) c.ball(.012, '#58c04a', [Math.cos(i * 2.09) * .012, .13, -.03 + Math.sin(i * 2.09) * .012], [1, .5, 1], 'satin', 8); this.foods.cake = c.build() }
     for (const o of Object.values(this.foods)) f.add(o)
-    this.items = { vac: v, can: w, feed: f }; this.rest = { vac: [.235, -.250, -.50], can: [.20, -.205, -.50], feed: [.16, -.215, -.46] }; this.base = { vac: [.17, .20, .05], can: [.05, .22, 0], feed: [.1, -.1, 0] }
+    this.items = { vac: v, can: w, feed: f }; this.rest = { vac: [.235, -.250, -.50], can: [.20, -.185, -.52], feed: [.16, -.215, -.46] }; this.base = { vac: [.17, .20, .05], can: [.05, .42, 0], feed: [.1, -.1, 0] }
     for (const o of Object.values(this.items)) { this.root.add(o); o.traverse(m => { if (m.isMesh) { m.castShadow = false; m.frustumCulled = false; m.material = onTop(m.material) } }) }
     v.scale.setScalar(.47); this.nozzle = new THREE.Object3D(); this.nozzle.position.set(0, .012, -.64); v.add(this.nozzle)
   }
@@ -62,7 +62,7 @@ export class Tools {
     o.rotation.set(b[0] - (1 - e) * .7 + this.sway.y * 1.2, b[1] + this.sway.x * 1.4, b[2] - this.sway.x * 1.5)
     if (this.cur === 'vac') { const j = this.fire * .0022; o.position.x += Math.sin(t * 91) * j; o.position.y += Math.sin(t * 77) * j; this.spin = (this.spin || 0) + dt * (1.2 + Math.abs(this.fire) * 34); this.fan.rotation.y = this.spin; this.needle.rotation.set(.35, 0, 0); this.needle.rotateY(2.1 - fill * 4.2)
       const s = .78 + fill * .55 + this.fire * .03 * Math.sin(t * 40); this.bag.scale.set(s, s, .85 + fill * .35) }
-    if (this.cur === 'can') { this.pour = damp(this.pour || 0, fire > 0 ? 1 : 0, 8, dt); o.rotation.x -= this.pour * .62; o.position.y += this.pour * .05; o.position.x -= this.pour * .05 }
+    if (this.cur === 'can') { this.pour = damp(this.pour || 0, fire > 0 ? 1 : 0, 8, dt); o.rotation.x -= this.pour * .50; o.position.y += this.pour * .05; o.position.x -= this.pour * .05 }
     if (this.cur === 'feed') { o.position.z -= this.kick * .25 }
   }
 }

@@ -89,10 +89,10 @@ export class Flock {
 
   think(s, dt, t, dist, fol) {
     s.t -= dt; s.want = 0; const P = this.g.player
-    if (s.y > .02) return
+    s.f.addScaledVector(s.d, -s.f.dot(s.d)).normalize(); if (s.y > .02) { if (s.aim) { this.face(s, s.aim, dt, 6); const v = s.v.length(); s.v.lerp(_b.copy(s.f).multiplyScalar(v), Math.min(1, dt * 7)) } return } s.aim = null
     if (this.pair && (this.pair.a === s || this.pair.b === s)) return
     // anyone awake will trot over to a hand holding food
-    if (this.g.luring && dist < 8.5 && !(s.follow && dist < 3) && s.state !== 'sleep') { this.face(s, P.d, dt, 5); s.want = dist > 1.35 + s.rad ? clamp((dist - 1) * .8, 1.2, 2.8) : 0; s.state = 'idle'; s.t = .5; return }
+    if (this.g.luring && dist < 8.5 && !s.act && !(s.friend && s.eager <= 0 && this.peckish(s)) && !(s.follow && dist < 3) && s.state !== 'sleep') { this.face(s, P.d, dt, 5); s.want = dist > 1.35 + s.rad ? clamp((dist - 1) * .8, 1.2, 2.8) : 0; s.state = 'idle'; s.t = .5; return }
     if (s.follow) {
       const i = fol.indexOf(s), gap = 2.0 + s.rad + (i % 3) * .5, side = ((i % 3) - 1) * 1.5, back = 1.6 + Math.floor(i / 3) * 1.8
       _a.copy(P.d).addScaledVector(P.f, -back / R).addScaledVector(_b.crossVectors(P.d, P.f), side / R).normalize()
@@ -100,14 +100,15 @@ export class Flock {
     }
     if (s.state === 'graze') this.eat(s, dt)
     if (s.state === 'walk') { this.face(s, s.goal, dt, 3); s.want = 1.35; if (arc(s.d, s.goal) < .6 || (s.act && arc(s.d, s.act.d) < s.act.r)) { s.t = -1; if (s.act) { this.arrive(s); return } } }
-    if (s.t < 0) {
+    if (s.t < 0) { s.act = null
       const sleepy = U.uNight.value > .6 && !s.sp.when; const r = Math.random()
-      if (sleepy && r < .6) { s.state = 'sleep'; s.t = 6 + Math.random() * 6 } else if (r < .5) { s.state = 'graze'; s.t = 3 + Math.random() * 5 } else if (s.friend && this.errand(s)) { /* off to a trough or a toy */ } else if (r < .66) { s.state = 'idle'; s.t = 1 + Math.random() * 2 }
+      if (sleepy && r < .6) { s.state = 'sleep'; s.t = 6 + Math.random() * 6 } else if (this.peckish(s) && this.errand(s)) { /* straight to the trough */ } else if (r < .5) { s.state = 'graze'; s.t = 3 + Math.random() * 5 } else if (s.friend && this.errand(s)) { /* off to a trough or a toy */ } else if (r < .66) { s.state = 'idle'; s.t = 1 + Math.random() * 2 }
       else if (s.friend && this.inPasture(s)) { if (DOORS.gate.open && Math.random() < .22) { s.goal = offset(SPOT.gate.d, 0, 0).lerp(HOME, .22).normalize(); s.state = 'walk'; s.t = 9 } else { s.goal = offset(PASTURE.d, (Math.random() - .5) * 7.5, (Math.random() - .5) * 7.5); s.state = 'walk'; s.t = 6 } }
       else { const c = s.friend ? HOME : s.home, reach = s.friend ? 26 : 15; for (let i = 0; i < 8; i++) { const g = offset(c, (Math.random() - .5) * reach, (Math.random() - .5) * reach), q = terrain(g.x, g.y, g.z); if (q.river > 1 && q.dirt > .2) { s.goal = g; s.state = 'walk'; s.t = 7; break } } }
     }
     if (s.state === 'sleep' && dist < 18 && Math.random() < dt * .4) this.g.motes.emit(this.at(s, s.rig.cy + s.rig.ry + .1), { kind: 'zed', size: .13, life: 3.4, color: '#ffefc4', alpha: .5, wob: .22, vel: s.d.clone().multiplyScalar(.26), grow: .7 })
   }
+  peckish(s) { const st = this.g.state.stock; return s.friend && this.inPasture(s) && ((s.water < .45 && st.water > .02) || (s.food < .45 && st.feed > .02)) }
   /** hungry -> hay trough, thirsty -> water trough, bored -> a toy */
   errand(s) {
     if (!this.inPasture(s)) return false; const st = this.g.state.stock, toys = Object.keys(this.g.state.toys), go = (d, r, act) => { const a = s.d.clone().sub(d).normalize(); s.goal = d.clone().addScaledVector(a, r / R).normalize(); s.state = 'walk'; s.t = 8; s.act = { d, r: r + .9, ...act } }
@@ -117,7 +118,7 @@ export class Flock {
   arrive(s) { const a = s.act, g = this.g; s.act = null; if (!a || arc(s.d, a.d) > a.r + s.rad) return; const st = g.state.stock; this.face(s, a.d, 1, 9)
     if (a.k === 'toy') { this.cheer(s, 2.5 * (g.toyJoy[a.id] || 1)); s.glad = 1.6; s.hopNow = true; g.playToy(a.id, s); s.state = 'idle'; s.t = 1.6 } else { st[a.k] = Math.max(0, st[a.k] - .07); s[a.k === 'water' ? 'water' : 'food'] = 1; this.cheer(s, 1.5); s.state = 'graze'; s.sip = 1; s.t = 2.4; if (arc(s.d, g.player.d) < 12) g.sound.munch(a.k) } }
   eat(s, dt) { if (s.sip) { if (s.t < .1) s.sip = 0; return } _a.copy(s.d).addScaledVector(s.f, (s.rad + .1) / R).normalize(); const q = grassAt(_a); if (q > .12) { paintGrass(_a, .85, 0, dt * .5); s.fed = Math.min(1.4, s.fed + dt * .16); s.food = Math.min(1, s.food + dt * .05) } else if (s.t > .4) s.t = .3 }
-  face(s, to, dt, k) { _a.copy(to).sub(s.d); _a.addScaledVector(s.d, -_a.dot(s.d)); if (_a.lengthSq() < 1e-9) return; _a.normalize(); const a = Math.atan2(_b.crossVectors(s.f, _a).dot(s.d), s.f.dot(_a)); s.f.applyAxisAngle(s.d, a * (1 - Math.exp(-k * dt))) }
+  face(s, to, dt, k) { s.aim = (s.aimV ||= new V3()).copy(to); _a.copy(to).sub(s.d); _a.addScaledVector(s.d, -_a.dot(s.d)); if (_a.lengthSq() < 1e-9) return; _a.normalize(); const a = Math.atan2(_b.crossVectors(s.f, _a).dot(s.d), s.f.dot(_a)); s.f.applyAxisAngle(s.d, a * (1 - Math.exp(-k * dt))) }
 
   move(s, dt, P) {
     const rad = s.rad || .5
@@ -126,7 +127,7 @@ export class Flock {
     if (gap < need && P.h < 1.4) { _a.addScaledVector(s.d, -_a.dot(s.d)).normalize(); s.d.addScaledVector(_a, (need - gap) / R * Math.min(1, dt * 9)).normalize(); P.crowd = Math.max(P.crowd || 0, 1 - gap / need) }
     for (const o of this.list) if (o !== s && o.uid > s.uid && o.rig) { const l = s.d.distanceTo(o.d) * R, m = rad + (o.rad || .5); if (l < m && l > .001) { _b.copy(s.d).sub(o.d).normalize(); s.d.addScaledVector(_b, (m - l) * .5 / R * .5).normalize(); o.d.addScaledVector(_b, -(m - l) * .5 / R * .5).normalize() } }
     // hop along
-    if (s.y <= 0 && s.want > 0) { s.y = .001; s.vy = 1.9 + s.want * .16; s.v.addScaledVector(s.f, s.want * 1.12) } else if (s.hopNow && s.y <= 0) { s.hopNow = false; s.y = .001; s.vy = 2 }
+    if (s.y <= 0 && s.want > 0) { s.y = .001; s.vy = 1.9 + s.want * .16; s.v.multiplyScalar(.12).addScaledVector(s.f, s.want * 1.25) } else if (s.hopNow && s.y <= 0) { s.hopNow = false; s.y = .001; s.vy = 2 }
     const over = !!bridgeAt(s.d), wet = riverSD(s.d.x, s.d.y, s.d.z) < .1 && !over
     if (s.y > 0) { s.vy -= 10.5 * dt; s.y += s.vy * dt } else s.v.multiplyScalar(Math.exp(-(wet ? 2 : 11) * dt))
     if (s.v.lengthSq() > 1e-5) { s.v.addScaledVector(s.d, -s.v.dot(s.d)); s.d.addScaledVector(s.v, dt / R).normalize(); { if (resolve(s.d, rad * .75, !s.friend) && s.state === 'walk') s.t = Math.min(s.t, .2) } }

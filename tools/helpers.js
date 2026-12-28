@@ -1,5 +1,5 @@
 // pasted into the page by tools/shoot.mjs when ?test is on
-window.go = (d, look, pitch = -.1) => { const g = game, p = g.player; g.mode = 'play'; g.tools.root.visible = true; g.tools.swap = 1; g.ui.begin(); if (g.sky.wide) g.sky.shadows(false); p.d.copy(d).normalize(); p.f.copy(look).sub(p.d); p.fixF(); p.gh = T.standHeight(p.d); p.h = 0; p.v.set(0, 0, 0); p.pitch = pitch; g.sky.rot.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p.d); g.sceneT = -1; run(.05); return g }
+window.go = (d, look, pitch = -.1) => { const g = game, p = g.player; g.mode = 'play'; g.tools.root.visible = true; g.tools.swap = 1; g.ui.begin(); g.ui.play(); if (g.sky.wide) g.sky.shadows(false); p.d.copy(d).normalize(); p.f.copy(look).sub(p.d); p.fixF(); p.gh = T.standHeight(p.d); p.h = 0; p.v.set(0, 0, 0); p.pitch = pitch; g.sky.rot.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p.d); g.sceneT = -1; run(.05); return g }
 window.run = (s, dt = 1 / 30) => { for (let i = 0; i < s / dt; i++) game.step(dt) }
 window.snap = () => { const t = performance.now(); game.render(); game.r.getContext().finish(); return [Math.round(performance.now() - t), game.r.info.render.triangles, game.r.info.render.calls] }
 window.hour = (h) => { game.frozen = true; game.state.hour = h; game.sky.setHour(h) }
@@ -13,10 +13,10 @@ window.playtest = () => {
   const use = (n, from, r = 1.9) => { const d = S[n].d; go(from ? d.clone().addScaledVector(from.clone().sub(d).normalize(), r / T.R).normalize() : T.offset(d, 0, r), d, -.25); run(.1); return g.at }, tap = () => { g.interact(); run(.1); K.KeyE = false; g.letGo() }
   g.frozen = true; s.hour = 10
   // 1 vacuum, spin, sell
-  const c = g.flock.list.find(q => q.id === 'cotton'); c.wool = 1.2; near(c); g.tool('vac'); run(.5); g.lmb = true; for (let i = 0; i < 40 && c.wool > .1; i++) { face(c.d); run(.1) } g.lmb = false; run(1); out.vacuumed = [+c.wool.toFixed(2), +bagN().toFixed(1)]
+  const c = g.flock.list.find(q => q.id === 'cotton'); c.wool = 1.2; c.hearts = .1; c.state = 'idle'; c.t = 20; near(c); g.tool('vac'); run(.5); g.lmb = true; for (let i = 0; i < 40 && c.wool > .1; i++) { face(c.d); run(.1) } g.lmb = false; run(1); out.vacuumed = [+c.wool.toFixed(2), +bagN().toFixed(1)]
   out.spinAt = use('spin', at(.9, 0), 2.2); g.interact(); K.KeyE = true; run(4); K.KeyE = false; out.spun = [+bagN().toFixed(2), JSON.stringify(s.yarn)]; out.stallAt = use('bramble', at(0, 0), 2.6); tap(); out.panel = g.ui.panel; g.ui.close(); const pr = g.prices(); g.sell('yarn'); out.sold = [pr, s.coins]
   // 2 food, luring, friends
-  s.coins += 400; g.buyFood('hay', 10); g.buyFood('hay', 5); g.tool('feed'); const w = g.flock.add('buttercup', at(-12, 13), { wool: .8 }); go(at(-12, 18), at(-12, 13)); run(.8); const d0 = T.arc(w.d, g.player.d); run(5); out.lured = [+d0.toFixed(1), +T.arc(w.d, g.player.d).toFixed(1)]
+  s.coins += 400; g.buyFood('hay', 10); g.buyFood('hay', 5); g.tool('feed'); const w = g.flock.add('buttercup', at(-12, 13), { wool: .8, hearts: .1 }); go(at(-12, 18), at(-12, 13)); run(.8); const d0 = T.arc(w.d, g.player.d); const log = []; for (let i = 0; i < 10; i++) { run(.5); log.push([+T.arc(w.d, at(-12, 13)).toFixed(1), +T.arc(g.player.d, at(-12, 18)).toFixed(1), g.luring, w.state].join()) } out.log = log.join(' | '); out.lured = [+d0.toFixed(1), +T.arc(w.d, g.player.d).toFixed(1)]
   for (const q of [c, w]) for (let i = 0; i < 6 && !q.friend; i++) { near(q, 1.5); g.click(); run(.7) } out.friends = [c.friend, w.friend, s.food.hay, g.flock.friends.map(f => Math.round(f.love))]
   for (let i = 0; i < 90; i++) { K.KeyW = true; run(.1); g.player.look(.02, 0) } K.KeyW = false; run(3); out.followDist = [c, w].map(q => +(T.arc(q.d, g.player.d)).toFixed(1))
   // 3 pasture: walk in, tell them to stay, shut the gate
