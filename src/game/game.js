@@ -167,7 +167,7 @@ export class Game {
     if (!best && riverSD(p.d.x, p.d.y, p.d.z) < 1.5 && !bridgeAt(p.d) && this.state.can < .9 && this.tools.cur === 'can') best = 'river'; return best
   }
   interact() {
-    const s = this.state, a = this.at; if (this.look?.friend) { this.petting = this.look; this.petT = 0; return }
+    const s = this.state, a = this.at; if (this.look?.friend && !a) { this.petting = this.look; this.petT = 0; return }
     if (a === 'bramble') { if (!s.key && seen(s) >= 4) { s.key = true; this.sound.unlock(); this.store(); return this.ui.show('shop', 'Four kinds of sheep already? Then you should have this. The key to the old mill, over the hill past my stall.') } this.ui.show('shop') }
     else if (a === 'bench') { this.sound.ui(); this.ui.show('bench') } else if (a === 'gate') this.useDoor('gate'); else if (a === 'door_barn') this.useDoor('barn'); else if (a === 'door_mill') this.useDoor('mill'); else if (a === 'mill') this.milling()
     else if (a === 'feed') this.fillFeed(); else if (a === 'water') this.pourTrough(); else if (a === 'well' || a === 'river') this.refill()
@@ -213,7 +213,7 @@ export class Game {
     if (play && !this.frozen) { const h = s.hour + dt * (s.hour > 5.5 && s.hour < 20.5 ? DAY : NIGHT); if (h >= 24) s.day++; s.hour = h % 24 } this.sky.setHour(s.hour); if (this.sky.phase !== this.sound.phase) this.sound.music(this.sky.phase)
     const pos = p.pos; U.uPlayer.value.copy(this.mode === 'title' ? _a.set(0, 999, 0) : pos); this.sky.update(dt, this.mode === 'title' ? this.cam.position : pos); U.uWind.value = .75 + .35 * Math.sin(t * .31) * Math.sin(t * .17 + 2)
     // tools and targets
-    const cur = this.tools.cur; this.look = play ? this.aim(cur === 'vac' ? 2.5 + s.up.radius * .55 : 2.3, .93) : null; this.at = play ? this.spot() : null; if (this.at && this.look && (!this.look.friend || arc(this.look.d, p.d) - this.look.rad < arc(SPOT[this.at]?.d || this.look.d, p.d) - .5)) this.at = null
+    const cur = this.tools.cur; this.look = play ? this.aim(cur === 'vac' ? 2.5 + s.up.radius * .55 : 2.3, .93) : null; this.at = play ? this.spot() : null; if (this.at && this.look && (arc(this.look.d, p.d) - this.look.rad < arc(SPOT[this.at]?.d || this.look.d, p.d) - .5)) this.at = null
     this.luring = play && cur === 'feed' && !!this.anyFood(); if (this.look && cur === 'feed' && !this.look.follow && this.look.state !== 'sleep') { this.look.state = 'idle'; this.look.t = Math.max(this.look.t, .6) }
     let fire = 0, pour = 0; if (play && this.lmb && this.tools.swap > .7) { if (cur === 'vac') { fire = 1; this.vacuum(dt) } else if (cur === 'can') fire = pour = this.water(dt) } this.vacS = damp(this.vacS || 0, cur === 'vac' ? fire : 0, 9, dt)
     if (this.petting) { const q = this.petting; if (q !== this.look) this.petting = null; else if ((this.petT += dt) > .42) { this.petting = null; this.toggleFollow(q) } }

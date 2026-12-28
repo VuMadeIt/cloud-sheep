@@ -96,8 +96,8 @@ def badge():
     N = 2100; c = Image.new('RGBA', (N, N)); sky = Image.new('RGBA', (N, N)); d = ImageDraw.Draw(sky); d.ellipse((250, 250, N - 250, N - 250), fill=INK); d.ellipse((280, 280, N - 280, N - 280), fill=CREAM); yy = np.linspace(0, 1, N)[:, None, None]; g = rgb('#5fb2dc') * (1 - yy) + rgb('#fbe3c2') * yy; g = np.broadcast_to(g, (N, N, 3)); m = Image.new('L', (N, N)); ImageDraw.Draw(m).ellipse((315, 315, N - 315, N - 315), fill=255); sky.paste(out(g, np.ones((N, N))), (0, 0), m); c.alpha_composite(sky)
     put(c, A('planet'), N / 2, 1090, 1120); put(c, A('mascot'), 0, 0, 10) if False else None
     rib = Image.new('L', (N, N)); 
-    word = Image.new('L', (N, N)); f = F('grandstander', 400); tot = 1.06 * sum(f.getlength(ch) for ch in 'Woolworld'); R = 1700; cy = 1510 - R; x = -tot / 2
-    for ch in 'Woolworld': adv = f.getlength(ch) * 1.06; a = (x + adv / 2) / R; g, (ox, oy), _ = glyph(ch, 'grandstander', 400, 0, .5); t = Image.new('L', (N, N)); px, py = N / 2 + math.sin(a) * R, cy + math.cos(a) * R; gx = g.rotate(math.degrees(a), Image.BICUBIC, expand=True); t.paste(gx, (int(px - gx.width / 2), int(py - gx.height / 2 + (0 if ch in 'wor' else -46) + 70))); word.paste(255, (0, 0), t); x += adv
+    word = Image.new('L', (N, N)); f = F('grandstander', 366); tot = 1.06 * sum(f.getlength(ch) for ch in 'Woolworld'); R = 1700; cy = 1510 - R; x = -tot / 2
+    for ch in 'Woolworld': adv = f.getlength(ch) * 1.06; a = (x + adv / 2) / R; g, (ox, oy), _ = glyph(ch, 'grandstander', 366, 0, .5); t = Image.new('L', (N, N)); px, py = N / 2 + math.sin(a) * R, cy + math.cos(a) * R; gx = g.rotate(math.degrees(a), Image.BICUBIC, expand=True); t.paste(gx, (int(px - gx.width / 2), int(py - gx.height / 2 + (0 if ch in 'wor' else -46) + 70))); word.paste(255, (0, 0), t); x += adv
     w = wool(word, 400); return trim(stack(c, backing(w, 30, INK, 16), w))
 
 # ---- 5. plain mark for tiny sizes and one-colour use
