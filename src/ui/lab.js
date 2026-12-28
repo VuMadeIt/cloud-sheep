@@ -2,12 +2,12 @@
 // Look closely at one, change the time of day, walk among them, and pick which versions grow in the world.
 import * as THREE from 'three'
 import { V3, clamp, damp, rng } from '../core/util.js'
-import { R, REGIONS, SOLIDS, offset, plant, heightAt, addSolid } from '../world/terrain.js'
+import { R, PLACES, SOLIDS, offset, plant, heightAt, addSolid } from '../world/terrain.js'
 import { KINDS, KIND, loadPicks, savePicks } from '../world/plants.js'
 import { LEAF, PETAL } from '../world/flora-kit.js'
 import { clock, partOfDay } from '../world/sky.js'
 
-const SITE = offset(REGIONS[2].d, 4, 9), GAP = { tree: 4.1, bush: 1.95, flower: .56 }, GROUP = [['tree', 'Trees'], ['bush', 'Bushes'], ['flower', 'Flowers']]
+const SITE = offset(PLACES[2].d, 4, 9), GAP = { tree: 4.1, bush: 1.95, flower: .56 }, GROUP = [['tree', 'Trees'], ['bush', 'Bushes'], ['flower', 'Flowers']]
 const $ = (s) => document.querySelector(s)
 export class Lab {
   constructor(g) { this.g = g; this.picks = loadPicks() }

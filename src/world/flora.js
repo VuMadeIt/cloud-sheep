@@ -1,16 +1,14 @@
 // Trees, bushes, flowers, stepping stones, boulders, reeds: everything scattered over the planet
 import * as THREE from 'three'
 import { V3, rng, noise3, clamp } from '../core/util.js'
-import { R, WATER, terrain, terrainTex, plant, PATHS, YARDS, REGIONS, WINDMILL, PASTURE, BRIDGES, offset, arc, addSolid, SOLIDS, basisAt, normalAt, riverPoint, riverWidth, bridgeAt, heightAt, regionAt } from './terrain.js'
+import { R, WATER, terrain, terrainTex, plant, PATHS, YARDS, PLACES, REGIONS, WINDMILL, PASTURE, BRIDGES, offset, arc, addSolid, SOLIDS, basisAt, normalAt, riverPoint, riverWidth, bridgeAt, heightAt, regionAt } from './terrain.js'
 import { Kit, MATS, mergeGeometries } from './kit.js'
 import { Scatter, LEAF, PETAL, colorAttr, swayAttr } from './flora-kit.js'
-// up close the fine plant is drawn but its light version throws the shadow
-const GHOST = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
-import { TREES, BUSHES, BLOOMS, KIND, loadPicks, pool } from './plants.js'
+import { TREES, BUSHES, BLOOMS, KIND, loadPicks, draw } from './plants.js'
 export { LEAF, PETAL }
 
 // region -> how likely each flower is
-const MIX = { home: [5, 4, 4, 2, 2, 2], rise: [1, 1, 3, 7, 1, 4], clover: [2, 2, 7, 2, 2, 1], blossom: [2, 8, 3, 0, 4, 1], moor: [7, 2, 3, 0, 0, 1], star: [6, 2, 3, 1, 3, 1] } // in the order of BLOOMS
+const MIX = { home: [4, 4, 3, 2, 3, 4, 1], blossom: [2, 4, 0, 1, 6, 3, 2], ridge: [6, 3, 1, 1, 1, 4, 4] } // in the order of BLOOMS
 
 export const stoneSlab = (seed, th = .11) => {
   const g = new THREE.LatheGeometry([[.99, -.12], [1, th * .25], [.93, th * .72], [.80, th * .95], [.55, th], [0, th]].map(p => new THREE.Vector2(...p)), 30), p = g.attributes.position
@@ -23,10 +21,12 @@ const mergeWeld = (g) => { g.deleteAttribute('normal'); const m = mergeVertices(
 
 const SPOTS_BARN = offset(REGIONS[0].d, 6.9, -6.9)
 export function buildFlora(quality = 1) {
-  const root = new THREE.Group(), sc = [], r = rng(2024), add = (s) => { sc.push(s); root.add(s.mesh); return s }
+  const root = new THREE.Group(), sc = [], r = rng(2024), add = (s) => { sc.push(s); root.add(s.mesh); return s }, SHADE = 19 // shadows reach about this far
+  // a plant is drawn with the same shape at every distance, so nothing changes as you walk up to it; only the nearer ones cast shadows
+  const same = (geo, mat, list, range) => { add(new Scatter(geo, mat, list, { shadow: true, range: SHADE })); add(new Scatter(geo, mat, list, { range, from: SHADE })) }
   const rnd = () => { const y = r() * 2 - 1, a = r() * 6.283, s = Math.sqrt(1 - y * y); return new V3(s * Math.cos(a), y, s * Math.sin(a)) }
   // most things gather around the heart of each region, where you actually walk
-  const wander = (q = 21) => { if (r() < .3) return rnd(); const g = REGIONS[1 + Math.floor(r() * 5)], a = r() * 6.283, l = 4 + Math.sqrt(r()) * q; return offset(g.d, Math.cos(a) * l, Math.sin(a) * l) }
+  const wander = (q = 21) => { if (r() < .3) return rnd(); const g = PLACES[1 + Math.floor(r() * 5)], a = r() * 6.283, l = 4 + Math.sqrt(r()) * q; return offset(g.d, Math.cos(a) * l, Math.sin(a) * l) }
   const ok = (d, dirt, river) => { const t = terrain(d.x, d.y, d.z); return t.dirt > dirt && t.river > river }
   const keep = []; const free = (d, m) => keep.every(k => arc(k.d, d) > k.r + m)
   for (let i = SOLIDS.length; i--;) if (SOLIDS[i].wild) SOLIDS.splice(i, 1) // rebuilt after a visit to the lab
@@ -37,20 +37,20 @@ export function buildFlora(quality = 1) {
   // --- trees: a hand-placed frame around home, then each region draws from its own part of the catalogue
   const picks = loadPicks(), H = REGIONS[0].d, L = {}, choose = (id) => `${id}:${picks[id][Math.floor(r() * picks[id].length)]}`, design = (key) => { const [id, v] = key.split(':'); return KIND[id].v[+v] }
   const tree = (id, d, s = 1) => { (L[choose(id)] ||= []).push({ d, m: plant(d, r() * 6.28, s, .05) }); plantTree(d, 1.5) }
-  for (const [id, x, z, s] of [['cherry', 12.4, -8.6, 1.1], ['cherry', 13.6, -3.0, 1.0], ['oak', 1.6, -12.8, 1.1], ['oak', -6.4, -10.8, .95], ['maple', 13.2, 3.9, .95], ['oak', 10.4, 12.6, 1], ['pine', 9.4, -12.6, 1], ['pine', 11.4, -12.2, .84], ['willow', -12.4, -4.0, .95], ['cherry', -8.4, 17.0, .95], ['oak', -21.5, 4.0, 1], ['cherry', -9.4, 4.4, .82], ['maple', 16.8, 9.0, 1.05], ['pine', -17.4, 15.4, .9], ['pine', -19.2, 13.8, 1.05]]) tree(id, offset(H, x, z), s)
-  const want = { home: 10, rise: 34, clover: 40, blossom: 46, moor: 44, star: 38 }, n = {}, groves = []
+  for (const [id, x, z, s] of [['blossom', 12.4, -8.6, 1.1], ['oak', 13.6, -3.0, 1.0], ['oak', 1.6, -12.8, 1.1], ['oak', -6.4, -10.8, .95], ['oak', 13.2, 3.9, .95], ['oak', 10.4, 12.6, 1], ['pine', 9.4, -12.6, 1], ['pine', 11.4, -12.2, .84], ['oak', -12.4, -4.0, .95], ['blossom', -8.4, 17.0, .95], ['oak', -21.5, 4.0, 1], ['oak', -9.4, 4.4, .82], ['oak', 16.8, 9.0, 1.05], ['pine', -17.4, 15.4, .9], ['pine', -19.2, 13.8, 1.05]]) tree(id, offset(H, x, z), s)
+  const want = { home: 86, blossom: 48, ridge: 84 }, n = {}, groves = []
   for (let i = 0; i < 16000; i++) {
     let d = wander(24); const near = groves.length && r() < .55 ? groves[Math.floor(r() * groves.length)] : null; if (near) d = offset(near.d, (r() - .5) * 9, (r() - .5) * 9) // most trees stand in small groves of one or two kinds
-    const g = regionAt(d).id; if ((n[g] || 0) >= want[g] || !ok(d, .9, 1.5) || !free(d, near ? .9 : 1.6)) continue; const pl = pool(TREES, g); if (!pl.length) break; n[g] = (n[g] || 0) + 1
-    const t = near && near.g === g && r() < .7 ? near.t : pl[Math.floor(r() * pl.length)].id; if (!near) groves.push({ d, g, t }); tree(t, d, .82 + r() * .4) }
-  for (const [id, list] of Object.entries(L)) { const T = design(id), lite = T.make(true); add(new Scatter(T.make(false), LEAF, list, { range: 9 })).hi = true; add(new Scatter(lite, GHOST, list, { shadow: true, range: 9 })).hi = true; add(new Scatter(lite, LEAF, list, { shadow: true, range: 36, from: 9 })) }
+    const g = regionAt(d).id; if ((n[g] || 0) >= want[g] || !ok(d, .9, 1.5) || !free(d, near ? .9 : 1.6)) continue; n[g] = (n[g] || 0) + 1
+    const t = near && near.g === g && r() < .7 ? near.t : draw(TREES, g, r).id; if (!near) groves.push({ d, g, t }); tree(t, d, .82 + r() * .4) }
+  for (const [id, list] of Object.entries(L)) same(design(id).make(), LEAF, list, 37)
 
   // --- bushes: you can push straight through all of them
   const BL = {}, bushes = [], shrub = (id, d, s) => { (BL[choose(id)] ||= []).push({ d, m: plant(d, r() * 6.28, s, .06) }); bushes.push({ d, r: .62 * s, id }) }
-  for (const [id, x, z, s] of [['hydrangea', 3.0, -8.6, 1.1], ['hydrangea', 10.7, -7.0, 1.15], ['round', 9.9, -4.2, .8], ['lavender', 3.0, -6.2, .9], ['lavender', 2.4, -5.5, .8], ['rose', -8.6, -5.2, 1.1], ['round', -8.4, -3.4, .8], ['round', -4.6, -7.0, .8], ['round', -.6, -8.9, .9], ['lavender', -18.9, 6.6, 1], ['lavender', -18.3, 6.1, .9], ['hydrangea', -15.4, 11.0, 1], ['berry', 7.6, 9.4, .9], ['rose', -6.4, 10.2, 1], ['round', 4.75, 1.6, .7], ['round', -3.6, -4.9, .7], ['hydrangea', -9.0, 1.2, .8], ['rose', 3.2, -4.3, .7], ['fern', -9.0, 3.3, .9], ['fern', 6.4, 5.7, .9]]) shrub(id, offset(H, x, z), s)
-  for (let i = 0, c = 0; i < 9000 && c < 760; i++) { const d = r() < .3 ? offset(H, (r() - .5) * 46, (r() - .5) * 46) : wander(); if (!ok(d, .5, .9) || !free(d, .5)) continue; const pl = pool(BUSHES, regionAt(d).id); if (!pl.length) break; const B = pl[Math.floor(r() * pl.length)], k = B.soft ? 3 + Math.floor(r() * 5) : r() < .4 ? 2 : 1
+  for (const [id, x, z, s] of [['round', 3.0, -8.6, 1.1], ['round', 10.7, -7.0, 1.15], ['round', 9.9, -4.2, .8], ['lavender', 3.0, -6.2, .9], ['lavender', 2.4, -5.5, .8], ['lavender', -8.6, -5.2, 1.1], ['round', -8.4, -3.4, .8], ['round', -4.6, -7.0, .8], ['round', -.6, -8.9, .9], ['lavender', -18.9, 6.6, 1], ['lavender', -18.3, 6.1, .9], ['round', -15.4, 11.0, 1], ['round', 7.6, 9.4, .9], ['round', -6.4, 10.2, 1], ['round', 4.75, 1.6, .7], ['round', -3.6, -4.9, .7], ['round', -9.0, 1.2, .8], ['round', 3.2, -4.3, .7], ['fern', -9.0, 3.3, .9], ['fern', 6.4, 5.7, .9]]) shrub(id, offset(H, x, z), s)
+  for (let i = 0, c = 0; i < 9000 && c < 700; i++) { const d = r() < .3 ? offset(H, (r() - .5) * 46, (r() - .5) * 46) : wander(); if (!ok(d, .5, .9) || !free(d, .5)) continue; const B = draw(BUSHES, regionAt(d).id, r), k = B.soft ? 3 + Math.floor(r() * 5) : r() < .4 ? 2 : 1
     for (let j = 0; j < k; j++) { const e = j ? offset(d, (r() - .5) * 2.2, (r() - .5) * 2.2) : d; if (j && (!ok(e, .4, .8) || !free(e, .1))) continue; shrub(B.id, e, (B.soft ? .75 : .8) + r() * .65); c++ } keep.push({ d, r: .8 }) }
-  for (const [id, list] of Object.entries(BL)) { const B = design(id), lite = B.make(true); add(new Scatter(B.make(false), LEAF, list, { range: 6.5 })).hi = true; add(new Scatter(lite, GHOST, list, { shadow: true, range: 6.5 })).hi = true; add(new Scatter(lite, LEAF, list, { shadow: true, range: 27, from: 6.5 })) }
+  for (const [id, list] of Object.entries(BL)) same(design(id).make(), LEAF, list, 28)
 
   // --- boulders
   const Bo = [boulder(1), boulder(6)], bl = [[], []]
@@ -78,12 +78,12 @@ export function buildFlora(quality = 1) {
   const rg = [boulder(1, 3), boulder(6, 3)].map(g => colorAttr(g, c => c.set('#d3c8b6'))); rg.forEach((g, i) => add(new Scatter(g, MATS.stone, rl2[i], { shadow: true, range: 24 })))
 
   // --- flowers in little bunches: a handful of one colour, sometimes with a second mixed in
-  const F = {}, bloom = (k, e) => { const key = choose(BLOOMS[k].id); (F[key] ||= []).push(e) }
+  const F = {}, bloom = (key, e) => (F[key] ||= []).push(e)
   for (let i = 0, c = 0; i < 60000 && c < 5200 * quality; i++) {
     const d = i < 2600 ? offset(H, (r() - .5) * 52, (r() - .5) * 52) : wander(22); if (noise3(d.x * 7 + 5, d.y * 7, d.z * 7) < -.28 + r() * .2 || !ok(d, .5, 1.2) || arc(d, SPOTS_BARN) < 4.4) continue; c++
-    const mx = MIX[regionAt(d).id], draw = () => { let q = r() * mx.reduce((a, b) => a + b, 0), k = 0; while ((q -= mx[k]) > 0) k++; return Math.min(k, 5) }, k1 = draw(), k2 = draw(), n = 3 + Math.floor(r() * 7), w = .20 + n * .035
+    const mx = MIX[regionAt(d).id], draw = () => { let q = r() * mx.reduce((a, b) => a + b, 0), k = 0; while ((q -= mx[k]) > 0) k++; return Math.min(k, mx.length - 1) }, k1 = choose(BLOOMS[draw()].id), k2 = choose(BLOOMS[draw()].id), n = 3 + Math.floor(r() * 7), w = .20 + n * .035
     for (let j = 0; j < n; j++) { const a = r() * 6.28, q = Math.sqrt(r()) * w, e = offset(d, Math.cos(a) * q, Math.sin(a) * q); if (!ok(e, .34, 1.1)) continue; const M = plant(e, r() * 6.28, .85 + r() * .5); M.multiply(new THREE.Matrix4().makeRotationX((r() - .5) * .35)); bloom(r() < .78 ? k1 : k2, { d: e, m: M }) } }
-  for (const [id, list] of Object.entries(F)) { const D = design(id); add(new Scatter(D.make(false), PETAL, list, { range: 6 })).hi = true; add(new Scatter(D.make(true), PETAL, list, { range: 11, from: 6 })); add(new Scatter(D.make('far'), PETAL, list, { range: 24, from: 11 })) }
+  for (const [id, list] of Object.entries(F)) { const D = design(id); add(new Scatter(D.make(false), PETAL, list, { range: 12.5 })); add(new Scatter(D.make('far'), PETAL, list, { range: 25, from: 12.5 })) } // past twelve metres a flower is a few pixels wide
 
   // --- reeds and lily pads
   const rk = []; { const q = rng(4), P = [], N = [], C = [], Sw = [], c = new THREE.Color(); for (let i = 0; i < 16; i++) { const a = q() * 6.28, d = q() * .22, x = Math.cos(a) * d, z = Math.sin(a) * d, h = .55 + q() * .5, lx = (q() - .5) * .35, lz = (q() - .5) * .35, w = .016; for (const v of [[x - w, 0, z], [x + w, 0, z], [x + lx, h, z + lz]]) { P.push(...v); N.push(0, .8, .6); c.set('#7fae66').lerp(new THREE.Color('#c3d685'), v[1] / h); C.push(c.r, c.g, c.b); Sw.push(v[1] / h) } }
@@ -101,9 +101,9 @@ export function buildFlora(quality = 1) {
 
 /** flowers that spring up where you water; they are kept in the save */
 export class Garden {
-  constructor(saved = [], max = 260) { this.root = new THREE.Group(); this.max = max; const P = loadPicks(); this.l = BLOOMS.map(b => { const g = b.v[P[b.id][0]].make(false); const m = new THREE.InstancedMesh(g, PETAL, max); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; this.root.add(m); return { m, items: [] } }); this.data = []; for (const f of saved) this.put(new V3(f[0], f[1], f[2]), f[3], 1) }
-  put(d, k, g = 0) { const L = this.l[k]; if (this.data.length >= this.max) return; L.items.push({ d, g, y: Math.random() * 6.28, s: 1.0 + Math.random() * .5 }); this.data.push([+d.x.toFixed(4), +d.y.toFixed(4), +d.z.toFixed(4), k]); this.dirty = true }
-  sprout(d) { if (this.l.some(L => L.items.some(f => arc(f.d, d) < .28)) || !(terrain(d.x, d.y, d.z).dirt > .25)) return false; const mx = MIX[regionAt(d).id]; let r = Math.random() * mx.reduce((a, b) => a + b, 0), k = 0; while ((r -= mx[k]) > 0) k++; this.put(d.clone(), k); return true }
-  update(dt) { let live = this.dirty; for (const L of this.l) for (const f of L.items) if (f.g < 1) { f.g = Math.min(1, f.g + dt / 2.2); live = true } if (!live) return; this.dirty = false
-    for (const L of this.l) { L.items.forEach((f, i) => { const e = f.g < 1 ? 1 - (1 - f.g) ** 3 * Math.cos(f.g * 7) : 1; L.m.setMatrixAt(i, plant(f.d, f.y, Math.max(.01, f.s * e))) }); L.m.count = L.items.length; L.m.instanceMatrix.needsUpdate = true } }
+  constructor(saved = [], max = 260) { this.root = new THREE.Group(); this.max = max; const P = loadPicks(); this.l = BLOOMS.map(b => P[b.id].slice(0, 4).map(v => { const m = new THREE.InstancedMesh(b.v[v].make(false), PETAL, max); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; this.root.add(m); return { m, items: [] } })); this.all = this.l.flat(); this.data = []; for (const f of saved) this.put(new V3(f[0], f[1], f[2]), f[3], 1) }
+  put(d, k, g = 0) { const K = this.l[k] || this.l[0]; if (this.data.length >= this.max) return; const L = K[Math.floor(Math.abs(d.x * 977 + d.z * 613)) % K.length]; L.items.push({ d, g, y: Math.random() * 6.28, s: 1.0 + Math.random() * .5 }); this.data.push([+d.x.toFixed(4), +d.y.toFixed(4), +d.z.toFixed(4), k]); this.dirty = true }
+  sprout(d) { if (this.all.some(L => L.items.some(f => arc(f.d, d) < .28)) || !(terrain(d.x, d.y, d.z).dirt > .25)) return false; const mx = MIX[regionAt(d).id]; let r = Math.random() * mx.reduce((a, b) => a + b, 0), k = 0; while ((r -= mx[k]) > 0) k++; this.put(d.clone(), k); return true }
+  update(dt) { let live = this.dirty; for (const L of this.all) for (const f of L.items) if (f.g < 1) { f.g = Math.min(1, f.g + dt / 2.2); live = true } if (!live) return; this.dirty = false
+    for (const L of this.all) { L.items.forEach((f, i) => { const e = f.g < 1 ? 1 - (1 - f.g) ** 3 * Math.cos(f.g * 7) : 1; L.m.setMatrixAt(i, plant(f.d, f.y, Math.max(.01, f.s * e))) }); L.m.count = L.items.length; L.m.instanceMatrix.needsUpdate = true } }
 }

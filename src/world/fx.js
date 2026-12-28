@@ -1,7 +1,7 @@
 // Particles and small life: wool puffs, sparkles, embers, fireflies, petals, bees, butterflies, the neighbour planet
 import * as THREE from 'three'
 import { V3, U, rng, clamp, lerp, damp, noise3 } from '../core/util.js'
-import { R, REGIONS, terrain, heightAt, basisAt, offset, arc, standHeight, plant } from './terrain.js'
+import { R, PLACES, terrain, heightAt, basisAt, offset, arc, standHeight, plant } from './terrain.js'
 import { Kit, MATS } from './kit.js'
 
 const KIND = { dot: 0, heart: 1, petal: 2, streak: 3, star: 4, smoke: 5, zed: 6, flake: 7, glow: 8, leaf: 9 }
@@ -60,9 +60,9 @@ export class Critters {
     for (const s of [-1, 1]) { B.ball(.022, '#17121a', [s * .045, .02, .118], 1, 'gloss', 10); B.ball(.014, '#ff8f9c', [s * .07, -.018, .105], 1, 'matte', 8); B.tube([[s * .03, .08, .09], [s * .045, .14, .12], [s * .06, .155, .15]], .006, '#3a2a22', 'matte', 6, 5) }
     const wing = new THREE.SphereGeometry(.085, 10, 6); wing.scale(1.2, .08, .7); wing.translate(.1, 0, 0); const wm = new THREE.MeshLambertMaterial({ color: '#f6f3ea', transparent: true, opacity: .8 })
     this.bees = []; for (let i = 0; i < 16; i++) { const g = B.build(); const W = [1, -1].map(s => { const w = new THREE.Mesh(wing, wm); w.scale.x = s; w.position.set(s * .03, .085, .0); g.add(w); return w }); scene.add(g)
-      const reg = REGIONS[i % 6], d = offset(reg.d, (r() - .5) * 18, (r() - .5) * 18); this.bees.push({ g, W, d, home: d.clone(), to: d.clone(), h: .6, vy: 0, s: r() * 9, wait: r() * 3, f: new V3(1, 0, 0), size: .85 + r() * .7 }) }
+      const reg = PLACES[i % 6], d = offset(reg.d, (r() - .5) * 18, (r() - .5) * 18); this.bees.push({ g, W, d, home: d.clone(), to: d.clone(), h: .6, vy: 0, s: r() * 9, wait: r() * 3, f: new V3(1, 0, 0), size: .85 + r() * .7 }) }
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, .02, .11, 0, .10, .12, 0, .0, 0, 0, .02, .12, 0, 0, .0, 0, -.02, 0, 0, -.02, .11, 0, -.01, .07, 0, -.09], 3)); wg.computeVertexNormals()
-    this.flies = []; const cols = ['#fff6e4', '#f8dc86', '#b5cdea', '#f4c3d2', '#d3c3ec']; for (let i = 0; i < 18; i++) { const g = new THREE.Group(), mt = new THREE.MeshLambertMaterial({ color: cols[i % 5], side: THREE.DoubleSide }), W = [1, -1].map(s => { const w = new THREE.Mesh(wg, mt); w.scale.x = s; g.add(w); return w }); scene.add(g); const d = offset(REGIONS[i % 6].d, (r() - .5) * 22, (r() - .5) * 22); this.flies.push({ g, W, home: d, s: r() * 99, rad: 1.5 + r() * 2.5 }) }
+    this.flies = []; const cols = ['#fff6e4', '#f8dc86', '#b5cdea', '#f4c3d2', '#d3c3ec']; for (let i = 0; i < 18; i++) { const g = new THREE.Group(), mt = new THREE.MeshLambertMaterial({ color: cols[i % 5], side: THREE.DoubleSide }), W = [1, -1].map(s => { const w = new THREE.Mesh(wg, mt); w.scale.x = s; g.add(w); return w }); scene.add(g); const d = offset(PLACES[i % 6].d, (r() - .5) * 22, (r() - .5) * 22); this.flies.push({ g, W, home: d, s: r() * 99, rad: 1.5 + r() * 2.5 }) }
   }
   update(dt, player, firePos, onBee) {
     this.t += dt; const t = this.t, up = player.d
@@ -78,7 +78,7 @@ export class Critters {
     const M = this.motes, near = (r) => offset(up, (Math.random() - .5) * r, (Math.random() - .5) * r), P = (d, h) => d.clone().multiplyScalar(R + Math.max(heightAt(d), -.3) + h), n = U.uNight.value
     if (n > .4 && Math.random() < dt * 20 * n) { const d = near(24); if (terrain(d.x, d.y, d.z).dirt > 0) M.emit(P(d, .3 + Math.random() * 1.2), { kind: 'glow', size: .15, life: 4 + Math.random() * 3, color: '#ffd873', glow: 1.5, wob: .55, vel: d.clone().multiplyScalar(.06) }) }
     if (n < .5 && Math.random() < dt * 4) M.emit(P(near(22), .5 + Math.random() * 2.5), { kind: 'dot', size: .028, life: 6, color: '#fffbe0', wob: .3, vel: up.clone().multiplyScalar(.05), alpha: .8 })
-    const inBl = arc(up, REGIONS[3].d); if (inBl < 17 && Math.random() < dt * 14) { const d = near(20); M.emit(P(d, 2.4 + Math.random() * 1.6), { kind: 'petal', size: .075, life: 6, color: Math.random() < .5 ? '#ffc6e0' : '#ff9ecb', spin: 2, wob: .8, grav: .06, vel: d.clone().multiplyScalar(-.42) }) }
+    const inBl = arc(up, PLACES[3].d); if (inBl < 17 && Math.random() < dt * 14) { const d = near(20); M.emit(P(d, 2.4 + Math.random() * 1.6), { kind: 'petal', size: .075, life: 6, color: Math.random() < .5 ? '#ffc6e0' : '#ff9ecb', spin: 2, wob: .8, grav: .06, vel: d.clone().multiplyScalar(-.42) }) }
     if (arc(up, firePos.d) < 26) { this.em = (this.em || 0) + dt * (9 + n * 12); while (this.em > 1) { this.em--; const o = offset(firePos.d, (Math.random() - .5) * .4, (Math.random() - .5) * .4); M.emit(P(o, .45), { kind: 'glow', size: .035 + Math.random() * .05, life: 1.6 + Math.random() * 2, color: Math.random() < .6 ? '#ff9a3a' : '#ffd070', glow: 2.6, wob: .75, vel: o.clone().multiplyScalar(.7 + Math.random() * .6), drag: .25 }) } if (Math.random() < dt * 4) M.emit(P(firePos.d, 1.1), { kind: 'smoke', size: .35, life: 3, color: '#cfd3dc', alpha: .22, grow: 2.5, vel: firePos.d.clone().multiplyScalar(.55), wob: .2 }) }
   }
 }

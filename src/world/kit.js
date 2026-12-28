@@ -45,9 +45,9 @@ export class Kit {
     }
     (this.b[mat] ||= []).push(g); return this
   }
-  box(w, h, d, color, p, rot, mat = 'matte', rad = 0.03, vary = 0) { if (mat === 'matte') mat = 'wood'; return this.add(new RoundedBoxGeometry(w, h, d, 3, Math.min(rad, w * .49, h * .49, d * .49)), color, p, rot, 1, mat, vary) }
+  box(w, h, d, color, p, rot, mat = 'matte', rad = 0.03, vary = 0) { if (mat === 'matte') mat = 'wood'; return this.add(new RoundedBoxGeometry(w, h, d, rad > .045 ? 3 : rad > .018 ? 2 : 1, Math.min(rad, w * .49, h * .49, d * .49)), color, p, rot, 1, mat, vary) }
   cyl(r1, r2, h, color, p, rot, mat = 'matte', seg = 28, vary = 0) { if (mat === 'matte') mat = 'wood'; return this.add(new THREE.CylinderGeometry(r1, r2, h, seg), color, p, rot, 1, mat, vary) }
-  ball(rad, color, p, s = 1, mat = 'matte', seg = 20) { seg = Math.max(seg, rad > .08 ? 28 : rad > .03 ? 18 : 10); return this.add(new THREE.SphereGeometry(rad, seg, Math.ceil(seg * .7)), color, p, [0, 0, 0], s, mat) }
+  ball(rad, color, p, s = 1, mat = 'matte', seg = 20) { seg = Math.max(seg, rad > .16 ? 28 : rad > .07 ? 20 : rad > .03 ? 14 : 9); return this.add(new THREE.SphereGeometry(rad, seg, Math.ceil(seg * .7)), color, p, [0, 0, 0], s, mat) }
   torus(R, t, color, p, rot, mat = 'gloss', arc = Math.PI * 2, seg = 40) { return this.add(new THREE.TorusGeometry(R, t, 10, seg, arc), color, p, rot, 1, mat) }
   tube(pts, rad, color, mat = 'matte', seg = 24, rs = 8) { return this.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), seg, rad, rs), color, undefined, undefined, 1, mat) }
   lathe(pts, color, p, rot, s = 1, mat = 'matte', seg = 36) { return this.add(new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(...q)), seg), color, p, rot, s, mat) }

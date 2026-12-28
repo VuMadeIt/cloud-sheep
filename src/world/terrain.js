@@ -52,16 +52,19 @@ export function offset(d, x, z, b = basisAt(d)) {
 export const arc = (a, b) => Math.acos(clamp(a.dot(b), -1, 1)) * R
 
 // ---- places
-export const REGIONS = [
-  { id: 'home', name: 'Home Meadow', d: HOME.clone() },
-  { id: 'rise', name: 'Dandelion Rise', d: fromLatPhi(0.72, 1.75) },
-  { id: 'clover', name: 'Clover Valley', d: fromLatPhi(0.66, -1.75) },
-  { id: 'blossom', name: 'Blossom Hollow', d: fromLatPhi(-0.62, 0.35) },
-  { id: 'moor', name: 'Rainy Moor', d: fromLatPhi(-0.66, 2.35) },
-  { id: 'star', name: 'Starfall Hill', d: fromLatPhi(-0.68, -1.75) },
+/** six landmarks shape the hills and paths, but the world reads as three regions: meadow, blossom, ridge */
+export const PLACES = [
+  { id: 'home', in: 'home', d: HOME.clone() },
+  { id: 'rise', in: 'home', d: fromLatPhi(0.72, 1.75) },
+  { id: 'clover', in: 'home', d: fromLatPhi(0.66, -1.75) },
+  { id: 'blossom', in: 'blossom', d: fromLatPhi(-0.62, 0.35) },
+  { id: 'moor', in: 'ridge', d: fromLatPhi(-0.66, 2.35) },
+  { id: 'star', in: 'ridge', d: fromLatPhi(-0.68, -1.75) },
 ]
-const byId = Object.fromEntries(REGIONS.map(r => [r.id, r]))
-export const regionAt = (d) => { let b = null, m = -9; for (const r of REGIONS) { const k = r.d.dot(d) + (r.id === 'home' ? -0.02 : 0); if (k > m) { m = k; b = r } } return b }
+const byId = Object.fromEntries(PLACES.map(r => [r.id, r]))
+export const REGIONS = [{ id: 'home', name: 'Home Meadow', d: HOME.clone() }, { id: 'blossom', name: 'Blossom Hollow', d: byId.blossom.d }, { id: 'ridge', name: 'Starfall Ridge', d: byId.star.d }]
+const regionOf = Object.fromEntries(PLACES.map(p => [p.id, REGIONS.find(r => r.id === p.in)]))
+export const regionAt = (d) => { let b = 'home', m = -9; const w = noise3(d.x * 3.2, d.y * 3.2, d.z * 3.2) * .05; for (const r of PLACES) { const k = r.d.dot(d) + (r.in === 'home' ? w : -w); if (k > m) { m = k; b = r.id } } return regionOf[b] }
 
 export const WINDMILL = offset(HOME, -16.5, 8.5)
 // the fenced meadow by the house: centre, radius, and where its gate stands
@@ -83,9 +86,9 @@ export const YARDS = [
   { d: WINDMILL, r: 2.3, flat: 5.5, h: 1.1 },
   { d: byId.star.d, r: 1.7, flat: 2.6, h: 3.6 },
   { d: byId.blossom.d, r: 2.1, flat: 4, h: 0.6 },
-  { d: byId.moor.d, r: 1.6, flat: 3.5, h: 0.45 },
-  { d: byId.rise.d, r: 1.4, flat: 2.6, h: 2.5 },
-  { d: byId.clover.d, r: 1.6, flat: 3.5, h: 0.5 },
+  { d: byId.moor.d, r: -3, flat: 3.5, h: 0.45 },
+  { d: byId.rise.d, r: -3, flat: 2.6, h: 2.5 },
+  { d: byId.clover.d, r: -3, flat: 3.5, h: 0.5 },
 ]
 
 const HILLS = []

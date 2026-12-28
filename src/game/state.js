@@ -41,7 +41,7 @@ export const GOALS = [
   { t: 'Buy a toy for the pasture', done: (s) => Object.keys(s.toys).length > 0 },
   { t: 'Cross a bridge and find 6 kinds of sheep', done: (s) => seen(s) >= 6 },
   { t: 'Ask Bramble about the old mill, then see what is inside', done: (s) => s.mill },
-  { t: 'Climb Starfall Hill after dark', done: (s) => s.book.starlight },
+  { t: 'Climb Starfall Ridge after dark', done: (s) => s.book.starlight },
   { t: 'Fill the whole book: 20 kinds of sheep', done: (s) => seen(s) >= 20 },
 ]
 export const seen = (s) => Object.keys(s.book).length

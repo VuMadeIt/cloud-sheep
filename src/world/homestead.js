@@ -176,7 +176,7 @@ export function buildHomestead() {
   const WS = 1.4, wd = WINDMILL, yaw = yawTo(wd, H) + .12, m = plant(wd, yaw, WS, .05), wm = windmill(), w0 = plant(wd, yaw, 1, .05), wl = (x, z) => new V3(x, 0, z).applyMatrix4(w0).normalize(); at(wm, m); root.add(wm); SPOT.windmill = { d: wd, m, g: wm }; lampM.set(.3, 3.0, .6).applyMatrix4(w0); addFloor(w0, { r: 2.0, y: .315 * WS })
   DOORS.mill = { open: false, k: 0, locked: true, leaves: [{ o: wm.userData.leaf, sign: -1, max: 1.9 }], ring: addRing(w0, 1.82, 2.2, .66) }; SPOT.door_mill = { d: wl(0, 2.2) }; SPOT.mill = { d: wl(-.25, -.6) }; addSolid(SPOT.mill.d, .72); addSolid(wl(1.1, -.7), .4)
   { const k = sunflowers(17, 4); at(k, w0.clone().multiply(new THREE.Matrix4().makeTranslation(-2.3, 0, 1.7))); root.add(k); const k2 = sunflowers(23, 3); at(k2, w0.clone().multiply(new THREE.Matrix4().makeTranslation(2.3, 0, 1.6))); root.add(k2) }
-  const cols = { rise: '#ffd84d', clover: '#9be08a', blossom: '#ffb3d6', moor: '#a7c4ef', star: '#c9b3ff' }
+  const cols = { blossom: '#ffb3d6', ridge: '#c9b3ff' }
   for (const q of REGIONS.slice(1)) { const d = offset(q.d, .9, .4), c = cairn(cols[q.id]); at(c, plant(d, yawTo(d, H), 1, .05)); root.add(c); addSolid(d, .55); SPOT['cairn_' + q.id] = { d } }
   root.userData.update = (dt, t, playerPos) => {
     wm.userData.sails.rotation.z -= dt * .34; wm.userData.stone.rotation.y += dt * .5

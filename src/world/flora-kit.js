@@ -10,7 +10,7 @@ export class Scatter {
     const m = this.mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length)); m.castShadow = shadow; m.receiveShadow = true; m.frustumCulled = false
     if (list[0]?.c) list.forEach((e, i) => m.setColorAt(i, e.c)); this.update(new V3(0, 1, 0))
   }
-  update(up, all) { let n = 0; const m = this.mesh, lim = all ? (this.hi ? 2 : -.15) : this.range, near = all ? 2 : this.near
+  update(up, all) { let n = 0; const m = this.mesh, lim = all ? -.15 : this.range, near = all ? (this.near < 2 ? 2 : -2) : this.near
     for (const e of this.list) { const k = e.d.dot(up); if (k <= lim || k > near) continue; m.setMatrixAt(n, e.m); if (e.c) m.setColorAt(n, e.c); n++ }
     m.count = n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.visible = n > 0 }
 }

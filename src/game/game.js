@@ -78,7 +78,7 @@ export class Game {
   applySettings() { const s = this.state.set; this.sound.setVol('music', s.music); this.sound.setVol('sfx', s.sfx) }
   store() { const s = this.state; if (this.wiped) return; if (this.mode === 'play') s.at = this.spotNow(); s.garden = this.garden.data; const n = (v) => +v.toFixed(3); s.flock = this.flock.friends.map(f => ({ id: f.id, name: f.name, dye: f.dye, wool: n(f.wool), age: f.age, follow: f.follow, hearts: f.hearts, love: n(f.love), food: n(f.food), water: n(f.water), d: f.d.toArray().map(v => +v.toFixed(5)) })); save(s) }
   /** grow the whole planet again after a visit to the Plant Lab */
-  replant() { this.scene.remove(this.flora); this.flora.traverse(o => { if (o.isInstancedMesh) { o.geometry.dispose(); o.dispose() } }); this.flora = buildFlora(1); const G = this.garden; this.scene.remove(G.root); for (const l of G.l) { l.m.geometry.dispose(); l.m.dispose() } this.garden = new Garden(G.data); this.scene.add(this.flora, this.garden.root); this.sceneT = -1 }
+  replant() { this.scene.remove(this.flora); this.flora.traverse(o => { if (o.isInstancedMesh) { o.geometry.dispose(); o.dispose() } }); this.flora = buildFlora(1); const G = this.garden; this.scene.remove(G.root); for (const l of G.all) { l.m.geometry.dispose(); l.m.dispose() } this.garden = new Garden(G.data); this.scene.add(this.flora, this.garden.root); this.sceneT = -1 }
   async openLab() { const { Lab } = await import('../ui/lab.js'); this.ui.title(false); new Lab(this).open() }
   reset() { this.wiped = true; wipe(); location.reload() }
   after(t, fn) { this.tickers.push({ t, fn }) }

@@ -1,14 +1,14 @@
 // Every living sheep: growing wool, grazing, hopping about, following, making friends
 import * as THREE from 'three'
 import { V3, clamp, lerp, damp, pick, U } from '../core/util.js'
-import { R, WATER, REGIONS, PASTURE, terrain, standHeight, offset, arc, basisAt, resolve, paintGrass, grassAt, riverSD, bridgeAt } from '../world/terrain.js'
+import { R, WATER, PLACES, PASTURE, terrain, standHeight, offset, arc, basisAt, resolve, paintGrass, grassAt, riverSD, bridgeAt } from '../world/terrain.js'
 import { SheepRig } from './rig.js'
 import { SPECIES, BY, RARITY, NAMES, offspring, roll } from './species.js'
 import { SPOT, DOORS } from '../world/homestead.js'
 import { frame } from '../world/fx.js'
 
 export const UNITS = 10 // wool units on a fluffy (1.0) sheep
-const HOME = REGIONS[0].d, _a = new V3(), _b = new V3()
+const HOME = PLACES[0].d, _a = new V3(), _b = new V3()
 let uid = 1
 
 export class Flock {
@@ -23,8 +23,8 @@ export class Flock {
   newName() { const used = new Set(this.list.filter(s => s.friend).map(s => s.name)), free = NAMES.filter(n => !used.has(n)); return pick(free.length ? free : NAMES) }
   remove(s) { if (s.rig) { this.g.scene.remove(s.rig.root); s.rig.dispose() } this.list.splice(this.list.indexOf(s), 1) }
   spawnWild(anywhere = false) {
-    const phase = this.g.sky.phase, reg = pick(REGIONS), opts = []
-    for (const sp of SPECIES) { let w = sp.where?.[reg.id]; if (!w) continue; if (sp.when && sp.when !== phase) continue; if (sp.when === phase) w *= 2.5; opts.push([sp.id, w]) }
+    const phase = this.g.sky.phase, reg = pick(PLACES), opts = []
+    for (const sp of SPECIES) { let w = sp.where?.[reg.in]; if (!w) continue; if (sp.when && sp.when !== phase) continue; if (sp.when === phase) w *= 2.5; opts.push([sp.id, w]) }
     if (!opts.length) return; let r = Math.random() * opts.reduce((a, o) => a + o[1], 0), id = opts[0][0]; for (const o of opts) if ((r -= o[1]) <= 0) { id = o[0]; break }
     for (let i = 0; i < 20; i++) { const d = offset(reg.d, (Math.random() - .5) * 26, (Math.random() - .5) * 26), t = terrain(d.x, d.y, d.z); if (t.river < 1.2 || t.dirt < .4 || arc(d, HOME) < 12.5 || arc(d, PASTURE.d) < 9) continue; if (!anywhere && arc(d, this.g.player.d) < 21) continue; if (this.list.some(s => arc(s.d, d) < 2.5)) continue; return this.add(id, d) }
   }
@@ -56,7 +56,7 @@ export class Flock {
     if (need) s.love = Math.max(0, s.love - dt * (s.food < .02 && s.water < .02 ? .20 : .11)); else if (s.love < 60 + joy * 8) s.love = Math.min(100, s.love + dt * (.018 + joy * .02 + (s.follow ? .02 : 0)))
     if (need && s.love < 25 && !s.warned) { s.warned = true; g.ui.toast(`<b>${s.name}</b> is ${this.mood(s)}. Better see to that soon.`, 4200); g.sound.baa(1.1) } if (s.love > 35) s.warned = false
     if (s.love < 12 && s.follow) { s.follow = false; g.ui.toast(`${s.name} does not feel like following you`) }
-    if (s.love <= 0) { s.friend = s.follow = false; s.hearts = 0; s.home = offset(REGIONS[1 + Math.floor(Math.random() * 5)].d, 0, 0); g.ui.toast(`<b>${s.name}</b> felt forgotten and has gone back to the wild`, 5200); g.store() }
+    if (s.love <= 0) { s.friend = s.follow = false; s.hearts = 0; s.home = offset(PLACES[1 + Math.floor(Math.random() * 5)].d, 0, 0); g.ui.toast(`<b>${s.name}</b> felt forgotten and has gone back to the wild`, 5200); g.store() }
   }
   /** two happy, grown, hand-fed friends near each other */
   pairUp(dt) {
