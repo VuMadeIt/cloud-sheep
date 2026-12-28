@@ -4,6 +4,8 @@ import { V3, rng, noise3, clamp } from '../core/util.js'
 import { R, WATER, terrain, terrainTex, plant, PATHS, YARDS, REGIONS, WINDMILL, PASTURE, BRIDGES, offset, arc, addSolid, SOLIDS, basisAt, normalAt, riverPoint, riverWidth, bridgeAt, heightAt, regionAt } from './terrain.js'
 import { Kit, MATS, mergeGeometries } from './kit.js'
 import { Scatter, LEAF, PETAL, colorAttr, swayAttr } from './flora-kit.js'
+// up close the fine plant is drawn but its light version throws the shadow
+const GHOST = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
 import { TREES, BUSHES, offList, pool } from './plants.js'
 export { LEAF, PETAL }
 
@@ -45,6 +47,8 @@ const SPOTS_BARN = offset(REGIONS[0].d, 6.9, -6.9)
 export function buildFlora(quality = 1) {
   const root = new THREE.Group(), sc = [], r = rng(2024), add = (s) => { sc.push(s); root.add(s.mesh); return s }
   const rnd = () => { const y = r() * 2 - 1, a = r() * 6.283, s = Math.sqrt(1 - y * y); return new V3(s * Math.cos(a), y, s * Math.sin(a)) }
+  // most things gather around the heart of each region, where you actually walk
+  const wander = (q = 21) => { if (r() < .3) return rnd(); const g = REGIONS[1 + Math.floor(r() * 5)], a = r() * 6.283, l = 4 + Math.sqrt(r()) * q; return offset(g.d, Math.cos(a) * l, Math.sin(a) * l) }
   const ok = (d, dirt, river) => { const t = terrain(d.x, d.y, d.z); return t.dirt > dirt && t.river > river }
   const keep = []; const free = (d, m) => keep.every(k => arc(k.d, d) > k.r + m)
   for (let i = SOLIDS.length; i--;) if (SOLIDS[i].wild) SOLIDS.splice(i, 1) // rebuilt after a visit to the lab
@@ -58,17 +62,17 @@ export function buildFlora(quality = 1) {
   for (const [id, alt, x, z, s] of [['cherry', 'oak', 12.4, -8.6, 1.1], ['wisteria', 'jacaranda', 13.6, -3.0, 1.1], ['bigoak', 'oak', 1.6, -12.8, 1], ['apple', 'oak', -6.4, -10.8, 1], ['apple', 'oak', 13.2, 3.9, .95], ['oak', 'linden', 10.4, 12.6, 1], ['cypress', 'poplar', 9.6, -12.4, 1], ['cypress', 'poplar', 11.2, -12.0, .86], ['cypress', 'poplar', 12.9, -12.3, .94], ['birch', 'linden', -11.8, -4.4, .9], ['birch', 'linden', -13.2, -2.6, 1], ['cherry', 'oak', -8.4, 17.0, .95], ['bigoak', 'oak', -21.5, 4.0, 1], ['wisteria', 'cherry', -9.4, 4.4, .82], ['linden', 'oak', 16.8, 9.0, 1.05], ['poplar', 'cypress', -17.4, 15.4, .9], ['poplar', 'cypress', -19.0, 14.0, 1]]) { const t = pickOne(id, alt); if (t) tree(t, offset(H, x, z), s) }
   const want = { home: 10, rise: 34, clover: 40, blossom: 46, moor: 44, star: 38 }, n = {}, groves = []
   for (let i = 0; i < 16000; i++) {
-    let d = rnd(); const near = groves.length && r() < .55 ? groves[Math.floor(r() * groves.length)] : null; if (near) d = offset(near.d, (r() - .5) * 9, (r() - .5) * 9) // most trees stand in small groves of one or two kinds
+    let d = wander(24); const near = groves.length && r() < .55 ? groves[Math.floor(r() * groves.length)] : null; if (near) d = offset(near.d, (r() - .5) * 9, (r() - .5) * 9) // most trees stand in small groves of one or two kinds
     const g = regionAt(d).id; if ((n[g] || 0) >= want[g] || !ok(d, .9, 1.5) || !free(d, near ? .9 : 1.6)) continue; const pl = pool(TREES, g, off); if (!pl.length) break; n[g] = (n[g] || 0) + 1
     const t = near && near.g === g && r() < .7 ? near.t : pl[Math.floor(r() * pl.length)].id; if (!near) groves.push({ d, g, t }); tree(t, d, .82 + r() * .4) }
-  for (const [id, list] of Object.entries(L)) { const T = TREES.find(t => t.id === id); add(new Scatter(T.make(false), LEAF, list, { shadow: true, range: 14 })).hi = true; add(new Scatter(T.make(true), LEAF, list, { shadow: true, range: 42, from: 14 })) }
+  for (const [id, list] of Object.entries(L)) { const T = TREES.find(t => t.id === id); const lite = T.make(true); add(new Scatter(T.make(false), LEAF, list, { range: 11 })).hi = true; add(new Scatter(lite, GHOST, list, { shadow: true, range: 11 })).hi = true; add(new Scatter(lite, LEAF, list, { shadow: true, range: 42, from: 11 })) }
 
   // --- bushes: you can push straight through all of them
   const BL = {}, bushes = [], shrub = (id, d, s) => { (BL[id] ||= []).push({ d, m: plant(d, r() * 6.28, s, .06) }); bushes.push({ d, r: .62 * s, id }) }
   for (const [id, alt, x, z, s] of [['hydrblue', 'round', 3.0, -8.6, 1.1], ['hydrpink', 'round', 10.7, -7.0, 1.15], ['lime', 'round', 9.9, -4.2, .8], ['lavender', 'round', 3.0, -6.2, .9], ['lavender', 'round', 2.4, -5.5, .8], ['rose', 'round', -8.6, -5.2, 1.1], ['dark', 'round', -8.4, -3.4, .8], ['lime', 'round', -4.6, -7.0, .8], ['round', 'dark', -.6, -8.9, .9], ['lavender', 'round', -18.9, 6.6, 1], ['lavender', 'round', -18.3, 6.1, .9], ['hydrblue', 'dark', -15.4, 11.0, 1], ['gorse', 'round', 7.6, 9.4, .9], ['rose', 'round', -6.4, 10.2, 1], ['ballbox', 'round', 4.75, 1.6, .7], ['ballbox', 'round', -3.6, -4.9, .7], ['hydrpink', 'round', -9.0, 1.2, .8], ['cone', 'ballbox', 3.2, -4.3, .8], ['tall', 'fern', -9.0, 3.3, .8], ['tall', 'fern', 6.4, 5.7, .8]]) { const t = pickOne(id, alt, 'home', BUSHES); if (t) shrub(t, offset(H, x, z), s) }
-  for (let i = 0, c = 0; i < 9000 && c < 620; i++) { const d = r() < .3 ? offset(H, (r() - .5) * 46, (r() - .5) * 46) : rnd(); if (!ok(d, .5, .9) || !free(d, .5)) continue; const pl = pool(BUSHES, regionAt(d).id, off).filter(b => b.id !== 'hedge' && b.id !== 'cone'); if (!pl.length) break; const B = pl[Math.floor(r() * pl.length)], k = B.soft ? 3 + Math.floor(r() * 5) : r() < .4 ? 2 : 1
+  for (let i = 0, c = 0; i < 9000 && c < 760; i++) { const d = r() < .3 ? offset(H, (r() - .5) * 46, (r() - .5) * 46) : wander(); if (!ok(d, .5, .9) || !free(d, .5)) continue; const pl = pool(BUSHES, regionAt(d).id, off).filter(b => b.id !== 'hedge' && b.id !== 'cone'); if (!pl.length) break; const B = pl[Math.floor(r() * pl.length)], k = B.soft ? 3 + Math.floor(r() * 5) : r() < .4 ? 2 : 1
     for (let j = 0; j < k; j++) { const e = j ? offset(d, (r() - .5) * 2.2, (r() - .5) * 2.2) : d; if (j && (!ok(e, .4, .8) || !free(e, .1))) continue; shrub(B.id, e, (B.soft ? .75 : .8) + r() * .65); c++ } keep.push({ d, r: .8 }) }
-  for (const [id, list] of Object.entries(BL)) { const B = BUSHES.find(t => t.id === id); add(new Scatter(B.make(false), LEAF, list, { shadow: true, range: 11 })).hi = true; add(new Scatter(B.make(true), LEAF, list, { shadow: true, range: 30, from: 11 })) }
+  for (const [id, list] of Object.entries(BL)) { const B = BUSHES.find(t => t.id === id); const lite = B.make(true); add(new Scatter(B.make(false), LEAF, list, { range: 8 })).hi = true; add(new Scatter(lite, GHOST, list, { shadow: true, range: 8 })).hi = true; add(new Scatter(lite, LEAF, list, { shadow: true, range: 30, from: 8 })) }
 
   // --- boulders
   const Bo = [boulder(1), boulder(6)], bl = [[], []]
@@ -97,8 +101,8 @@ export function buildFlora(quality = 1) {
 
   // --- flowers in little bunches: a handful of one colour, sometimes with a second mixed in
   const F = FLOWERS.map(() => [])
-  for (let i = 0, c = 0; i < 40000 && c < 3400 * quality; i++) {
-    const d = i < 2600 ? offset(H, (r() - .5) * 52, (r() - .5) * 52) : rnd(); if (noise3(d.x * 7 + 5, d.y * 7, d.z * 7) < -.28 + r() * .2 || !ok(d, .5, 1.2) || arc(d, SPOTS_BARN) < 4.4) continue; c++
+  for (let i = 0, c = 0; i < 60000 && c < 5200 * quality; i++) {
+    const d = i < 2600 ? offset(H, (r() - .5) * 52, (r() - .5) * 52) : wander(22); if (noise3(d.x * 7 + 5, d.y * 7, d.z * 7) < -.28 + r() * .2 || !ok(d, .5, 1.2) || arc(d, SPOTS_BARN) < 4.4) continue; c++
     const mx = MIX[regionAt(d).id], draw = () => { let q = r() * mx.reduce((a, b) => a + b, 0), k = 0; while ((q -= mx[k]) > 0) k++; return Math.min(k, 4) }, k1 = draw(), k2 = draw(), n = 3 + Math.floor(r() * 7), w = .20 + n * .035
     for (let j = 0; j < n; j++) { const a = r() * 6.28, q = Math.sqrt(r()) * w, e = offset(d, Math.cos(a) * q, Math.sin(a) * q); if (!ok(e, .34, 1.1)) continue; const M = plant(e, r() * 6.28, .85 + r() * .5); M.multiply(new THREE.Matrix4().makeRotationX((r() - .5) * .35)); F[r() < .78 ? k1 : k2].push({ d: e, m: M }) } }
   FLOWERS.forEach((g, i) => add(new Scatter(g, PETAL, F[i], { range: 28 })))

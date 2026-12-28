@@ -23,7 +23,7 @@ const leafMat = (key, sway, glow) => patch(new THREE.MeshLambertMaterial({ verte
     #endif
     vec4 o=LM*vec4(0.,0.,0.,1.);
     float ph=dot(o.xyz,vec3(.7,.9,.5)); float a=sin(uTime*1.25+ph)*.6+sin(uTime*2.3+ph*1.7)*.3; float f=sin(uTime*5.+position.x*9.+position.y*7.+ph)*.35;
-    { vec3 wp=(LM*vec4(position,1.)).xyz, aw=wp-(uPlayer+normalize(uPlayer)*.75); float pr=length(aw); if(pr<1.15&&sway>.05) transformed+=(transpose(mat3(LM))*(aw/max(pr,.05)))/dot(LM[0].xyz,LM[0].xyz)*smoothstep(1.15,.25,pr)*.42*sway; }
+    { vec3 wp=(LM*vec4(position,1.)).xyz, aw=wp-(uPlayer+normalize(uPlayer)*.75); float pr=length(aw); if(pr<1.15&&sway>.05) transformed+=(transpose(mat3(LM))*(aw/max(pr,.05)))/dot(LM[0].xyz,LM[0].xyz)*smoothstep(1.15,.25,pr)*.24*sway; }
     transformed+=vec3(a+f*.35,f*.2,a*.6-f*.3)*sway*${sway.toFixed(3)}*uWind; }`,
   color: `gH=0.; if(vS<.01){ float fw=length(fwidth(vL)); float f1=1.-smoothstep(.2,.7,fw*70.); float w=vnoise(vL*vec3(4.,1.5,4.))*2.; float cr=vnoise(vec3(vL.x*17.+w,vL.y*2.6,vL.z*17.+w)), fi=mix(.5,vnoise(vec3(vL.x*62.,vL.y*8.,vL.z*62.)),f1); diffuseColor.rgb*=.90+.14*smoothstep(.40,.62,cr); gH=0.; }`,
   fnormal: 'normal=normalize(vNormal);', fpars: `uniform vec3 uSunCol,uSunDir; varying float vS; varying vec3 vL; float gH; ${GLSL_NOISE}`, end: `if(vS>.01){ vec3 sv=normalize((viewMatrix*vec4(uSunDir,0.)).xyz); float back=pow(max(dot(normalize(vViewPosition),-sv),0.),3.); outgoingLight+=diffuseColor.rgb*uSunCol*(${(glow*.6).toFixed(2)}+back*.26)*mix(vec3(1.),vec3(1.12,1.05,.7),back); }` })

@@ -22,11 +22,17 @@ Each item can be pasted into a fresh Claude Code session on its own.
 - [x] **15. Yarn.** Spinning wheel, then sell at Bramble's stall.
 - [x] **16. Doors.** Enterable barn, mill locked behind Bramble's key.
 
-## Next, in rough order of value
-- [ ] **17. Real-machine tuning.** Play for ten minutes on the owner's laptop. Note anything that feels too slow, too dear or too easy. Adjust `state.js` prices and `flock.js` growth and love rates.
-- [ ] **18. More villagers.** One per region with a line of dialogue, a small request and a shelf of one special item. Reuse the `bramble()` pattern in `homestead.js`.
-- [ ] **19. Decorating.** Buy fences, lamps, flower beds and place them in the yard.
-- [ ] **20. Sheep moods.** Favourite food per kind, shown in the book after you find it.
-- [ ] **21. Photo mode.** Hide the HUD, free camera, save a picture, use it as the book plate.
-- [ ] **22. Seasons.** Autumn leaves and snow as more `KEYS` rows in `sky.js`.
-- [ ] **23. Gamepad support.**
+- [x] **17. Woolworld.** Name, logos, icon, thumbnails, new type and stitched interface.
+- [x] **18. Sky from below.** Clouds rebuilt in 3D on a curved layer.
+- [x] **19. Plant catalogue and Plant Lab.** 20 trees, 19 bushes, groves per region.
+- [x] **20. Freedom.** Empty hands, walk through bushes, wade rivers, readable region stones.
+- [x] **21. Balance pass.** Price curve, trough portions, off-screen care, slower pasture lambs.
+
+## Up next
+- [ ] **22. Real-machine tuning.** Play for ten minutes on the owner's laptop. Note anything that feels too slow, too dear or too easy. Adjust `state.js` prices and `flock.js` growth and love rates.
+- [ ] **23. More villagers.** One per region with a line of dialogue, a small request and a shelf of one special item. Reuse the `bramble()` pattern in `homestead.js`.
+- [ ] **24. Decorating.** Buy fences, lamps, flower beds and place them in the yard.
+- [ ] **25. Sheep moods.** Favourite food per kind, shown in the book after you find it.
+- [ ] **26. Photo mode.** Hide the HUD, free camera, save a picture, use it as the book plate.
+- [ ] **27. Seasons.** Autumn leaves and snow as more `KEYS` rows in `sky.js`.
+- [ ] **28. Gamepad support.**

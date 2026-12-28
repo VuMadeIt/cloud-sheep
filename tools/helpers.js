@@ -7,11 +7,15 @@ window.at = (x, z) => T.offset(T.REGIONS[0].d, x, z)
 
 document.head.append(Object.assign(document.createElement('style'), { textContent: '*{animation:none!important;transition:none!important}#title.off{display:none!important}' }))
 // plays the whole loop with no rendering and reports what broke
-window.playtest = () => {
+window.playtest = async () => {
   const g = game, s = g.state, K = g.player.keys, out = {}, S = H.SPOT
-  const near = (sh, r = 1.9) => { const d = sh.d.clone(); go(T.offset(d, 0, r), d, -.2); g.look = null; run(.1); face(sh.d) }, face = (d) => { g.player.f.copy(d).sub(g.player.d); g.player.fixF(); run(.05) }
+  var near = (sh, r = 1.9) => { const d = sh.d.clone(); go(T.offset(d, 0, r), d, -.2); g.look = null; run(.1); face(sh.d) }, face = (d) => { g.player.f.copy(d).sub(g.player.d); g.player.fixF(); run(.05) }
   const use = (n, from, r = 1.9) => { const d = S[n].d; go(from ? d.clone().addScaledVector(from.clone().sub(d).normalize(), r / T.R).normalize() : T.offset(d, 0, r), d, -.25); run(.1); return g.at }, tap = () => { g.interact(); run(.1); K.KeyE = false; g.letGo() }
-  g.frozen = true; s.hour = 10
+  g.frozen = true; s.hour = 10; out.hands = g.tools.cur
+  // 0 push through a bush, wade across the river and climb out, pet with bare hands, read a stone
+  { const b = g.flora.userData.bushes.find(b => T.arc(b.d, at(0, 0)) < 30 && T.arc(b.d, at(0, 0)) > 12 && !T.SOLIDS.some(q => T.arc(q.d, b.d) < q.r + 1.6)), a = T.offset(b.d, 0, 1.6); go(a, b.d); K.KeyW = true; let mn = 9; for (let i = 0; i < 40; i++) { run(.05); mn = Math.min(mn, T.arc(g.player.d, b.d)) } K.KeyW = false; out.bush = [+mn.toFixed(2), +T.arc(g.player.d, a).toFixed(1)] }
+  out.wade = [.7, 1.4, 3.0, -2.6].map(phi => { const a = T.riverPoint(phi, -1 * (T.riverWidth(phi) + 1.5)), b = T.riverPoint(phi, T.riverWidth(phi) + 1.5); go(a, b); K.KeyW = true; let ok = 0, dp = 0; for (let i = 0; i < 260 && !ok; i++) { face(b); run(.05); dp = Math.max(dp, g.player.wade); if (T.arc(g.player.d, b) < 1) ok = i } K.KeyW = false; return [ok, +dp.toFixed(2)] })
+  { const r = T.REGIONS[1], d = S['cairn_' + r.id].d; go(T.offset(d, 0, 1.8), d, -.25); run(.1); out.stone = g.at; tap() }
   // 1 vacuum, spin, sell
   const c = g.flock.list.find(q => q.id === 'cotton'); c.wool = 1.2; c.hearts = .1; c.state = 'idle'; c.t = 20; near(c); g.tool('vac'); run(.5); g.lmb = true; for (let i = 0; i < 40 && c.wool > .1; i++) { face(c.d); run(.1) } g.lmb = false; run(1); out.vacuumed = [+c.wool.toFixed(2), +bagN().toFixed(1)]
   out.spinAt = use('spin', at(.9, 0), 2.2); g.interact(); K.KeyE = true; run(4); K.KeyE = false; out.spun = [+bagN().toFixed(2), JSON.stringify(s.yarn)]; out.stallAt = use('bramble', at(0, 0), 2.6); tap(); out.panel = g.ui.panel; g.ui.close(); const pr = g.prices(); g.sell('yarn'); out.sold = [pr, s.coins]
@@ -30,6 +34,8 @@ window.playtest = () => {
   out.millAt = use('door_mill', at(0, 0), 1.5); tap(); out.millLocked = H.DOORS.mill.open; s.key = true; use('door_mill', at(0, 0), 1.5); tap(); run(1.5); out.mill = [H.DOORS.mill.open, s.mill]; K.KeyW = true; run(1.2); K.KeyW = false; out.inMill = [g.at, +T.arc(g.player.d, T.WINDMILL).toFixed(1)]
   const inB = (x, z) => new THREE.Vector3(x, 0, z).applyMatrix4(S.barn.m).normalize(); go(inB(0, 5), inB(0, 0)); K.KeyW = true; run(1.6); K.KeyW = false; out.inBarn = +T.arc(g.player.d, inB(0, 0)).toFixed(1); for (const n of ['bench', 'nest', 'bed']) out[n] = use(n, inB(.2, .3), 1.3)
   s.hour = 21; use('bed', inB(.2, .3), 1.3); tap(); run(3); out.slept = [s.hour, s.day]; g.buyEgg(); use('nest', inB(.2, .3), 1.3); tap(); run(30); out.hatched = s.hatched
+  { const q = g.flock.friends[0]; g.setGate(false); q.follow = false; q.d.copy(T.offset(T.PASTURE.d, 1, 1)); q.food = q.water = .1; q.love = 60; s.stock.feed = s.stock.water = 1; go(T.REGIONS[4].d, T.offset(T.REGIONS[4].d, 0, 3)); run(400, 1 / 10); out.awayFed = [+q.food.toFixed(2), +q.water.toFixed(2), +q.love.toFixed(0), +s.stock.feed.toFixed(2)]; g.setGate(true) }
+  { const m = g.mode, n = T.SOLIDS.length; await g.openLab(); run(1); g.lab.walk(true); K.KeyW = true; run(1); K.KeyW = false; g.lab.close(); run(.3); out.lab = [g.mode === m, T.SOLIDS.length - n, !!g.lab] }
   // 6 neglect
   const n = g.flock.friends[0]; s.stock.feed = s.stock.water = 0; n.food = n.water = 0; n.love = 30; const nm = n.name; n.d.copy(at(3, 1)); go(at(0, 0), at(0, -5)); for (let i = 0; i < 200 && n.friend; i++) { n.food = n.water = 0; run(1, 1 / 15) } out.neglected = [nm, n.friend]
   for (const k in s.up) g.upgrade(k); g.buyDye('sky'); g.whistle(); s.hour = 22; run(4); g.store(); out.save = JSON.parse(localStorage.getItem('cloud-sheep-save-v1'))?.flock.length

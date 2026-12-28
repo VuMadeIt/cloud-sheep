@@ -38,10 +38,10 @@ function trough(kind) { const g = new THREE.Group(), k = new Kit(), L = 1.9; k.b
   const fill = f.build(); g.add(fill); g.userData.fill = fill; return g }
 
 export const TOYS = {
-  ball: { name: 'Bouncy Ball', cost: 45, joy: 1, say: 'They nudge it, chase it, and act surprised every time.' },
-  brush: { name: 'Scratching Post', cost: 90, joy: 1.4, say: 'For the itch that hooves cannot reach.' },
-  chime: { name: 'Wind Chime', cost: 130, joy: 1.2, say: 'Soft bells on the breeze. Everyone naps better.' },
-  swing: { name: 'Seesaw', cost: 220, joy: 2, say: 'Two sheep minimum. Arguments guaranteed.' },
+  ball: { name: 'Bouncy Ball', cost: 60, joy: 1, say: 'They nudge it, chase it, and act surprised every time.' },
+  brush: { name: 'Scratching Post', cost: 160, joy: 1.4, say: 'For the itch that hooves cannot reach.' },
+  chime: { name: 'Wind Chime', cost: 380, joy: 1.2, say: 'Soft bells on the breeze. Everyone naps better.' },
+  swing: { name: 'Seesaw', cost: 750, joy: 2, say: 'Two sheep minimum. Arguments guaranteed.' },
 }
 function toy(id) {
   const k = new Kit(), g = new THREE.Group()

@@ -20,7 +20,7 @@ import { Sound } from '../audio/audio.js'
 import { Kit } from '../world/kit.js'
 import { UP, FOOD, DYES, TOYS, EGG_COST, RAW, bagCount, bagWorth, yarnCount, yarnWorth, bagSize, load, save, wipe, seen } from './state.js'
 
-const Q = { pr: 1.8, sky: 1024 }, TOOLS = ['hand', 'vac', 'can', 'feed'], HOME = REGIONS[0].d, _a = new V3(), _b = new V3(), _c = new THREE.Color(), _q = new THREE.Quaternion()
+const Q = { pr: 1.6, sky: 1024 }, TOOLS = ['hand', 'vac', 'can', 'feed'], HOME = REGIONS[0].d, _a = new V3(), _b = new V3(), _c = new THREE.Color(), _q = new THREE.Quaternion()
 const DAY = 15 / 600, NIGHT = 9 / 240 // game hours a second: ten minutes of daylight, four of dark
 const nextFrame = () => new Promise(r => { let done = false; const f = () => { if (!done) { done = true; r() } }; requestAnimationFrame(f); setTimeout(f, 60) })
 const rnd = (o, k) => o.set(Math.random() - .5, Math.random() - .5, Math.random() - .5).multiplyScalar(k)

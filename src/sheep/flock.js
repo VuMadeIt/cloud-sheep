@@ -49,6 +49,9 @@ export class Flock {
   care(s, dt) {
     const g = this.g, st = g.state.stock, home = this.inPasture(s); s.food = Math.max(0, s.food - dt / 520); s.water = Math.max(0, s.water - dt / 460); s.eager = Math.max(0, s.eager - dt); s.cd = Math.max(0, s.cd - dt)
     if (riverSD(s.d.x, s.d.y, s.d.z) < 1.4) s.water = Math.min(1, s.water + dt * .3)
+    // out of sight they still look after themselves: troughs in the pasture, wild grass and puddles outside it
+    if (arc(s.d, g.player.d) > 34) { if (home) { if (s.food < .4 && st.feed > .02) { st.feed = Math.max(0, st.feed - this.portion); s.food = 1 } if (s.water < .4 && st.water > .02) { st.water = Math.max(0, st.water - this.portion); s.water = 1 } } else { s.food = Math.max(s.food, .2); s.water = Math.max(s.water, .2) } }
+    if (home && s.id === 'raincloud') st.water = Math.min(1, st.water + dt / 500) // a raincloud keeps its own trough topped up
     const need = s.food < .12 || s.water < .12, joy = home ? Object.keys(g.state.toys).reduce((a, k) => a + (g.toyJoy[k] || 0), 0) : 0
     if (need) s.love = Math.max(0, s.love - dt * (s.food < .02 && s.water < .02 ? .20 : .11)); else if (s.love < 60 + joy * 8) s.love = Math.min(100, s.love + dt * (.018 + joy * .02 + (s.follow ? .02 : 0)))
     if (need && s.love < 25 && !s.warned) { s.warned = true; g.ui.toast(`<b>${s.name}</b> is ${this.mood(s)}. Better see to that soon.`, 4200); g.sound.baa(1.1) } if (s.love > 35) s.warned = false
@@ -60,7 +63,7 @@ export class Flock {
     const g = this.g; if (this.pair) { const { a, b } = this.pair; this.pair.t -= dt; a.state = b.state = 'idle'; a.t = b.t = 1; const gap = arc(a.d, b.d); if (gap > (a.rad + b.rad) * .95) { this.face(a, b.d, dt, 6); this.face(b, a.d, dt, 6); a.want = b.want = 1.3 } if (Math.random() < dt * 5) g.hearts(Math.random() < .5 ? a : b, 1)
       if (!this.list.includes(a) || !this.list.includes(b) || a.follow && arc(a.d, b.d) > 9) { this.pair = null; return } if (this.pair.t <= 0) { const p = this.pair; this.pair = null; g.born(p.a, p.b, roll(offspring(p.a.id, p.b.id, g.luck()))) } return }
     if ((this.pt = (this.pt || 0) - dt) > 0) return; this.pt = 1; if (this.friends.length >= g.maxFlock) return
-    const ok = this.friends.filter(s => s.age >= 1 && s.love >= 55 && s.cd <= 0 && s.rig && s.state !== 'sleep'); for (const a of ok) for (const b of ok) if (a.uid < b.uid && arc(a.d, b.d) < 7 && ((a.eager > 0 && b.eager > 0) || (this.inPasture(a) && this.inPasture(b) && Math.random() < .004))) { this.pair = { a, b, t: 5.5 }; a.cd = b.cd = 150; a.eager = b.eager = 0; g.ui.toast(`${a.name} and ${b.name} are getting close`, 3200); g.sound.baa(1); return }
+    const ok = this.friends.filter(s => s.age >= 1 && s.love >= 55 && s.cd <= 0 && s.rig && s.state !== 'sleep'); for (const a of ok) for (const b of ok) if (a.uid < b.uid && arc(a.d, b.d) < 7 && ((a.eager > 0 && b.eager > 0) || (this.inPasture(a) && this.inPasture(b) && Math.random() < .0005))) { this.pair = { a, b, t: 5.5 }; a.cd = b.cd = 150; a.eager = b.eager = 0; g.ui.toast(`${a.name} and ${b.name} are getting close`, 3200); g.sound.baa(1); return }
   }
   update(dt, t) {
     const g = this.g, P = g.player, phase = U.uNight.value, wool = 1 + g.state.up.care * .25
@@ -108,6 +111,8 @@ export class Flock {
     }
     if (s.state === 'sleep' && dist < 18 && Math.random() < dt * .4) this.g.motes.emit(this.at(s, s.rig.cy + s.rig.ry + .1), { kind: 'zed', size: .13, life: 3.4, color: '#ffefc4', alpha: .5, wob: .22, vel: s.d.clone().multiplyScalar(.26), grow: .7 })
   }
+  /** how much of a trough one meal takes */
+  get portion() { return .04 / (1 + this.g.state.up.trough * .6) }
   peckish(s) { const st = this.g.state.stock; return s.friend && this.inPasture(s) && ((s.water < .45 && st.water > .02) || (s.food < .45 && st.feed > .02)) }
   /** hungry -> hay trough, thirsty -> water trough, bored -> a toy */
   errand(s) {
@@ -116,7 +121,7 @@ export class Flock {
     if (toys.length && Math.random() < .4) { const id = pick(toys), T = SPOT.toys[id]; go(T.d, .5 + s.rad, { k: 'toy', id }); return true } return false
   }
   arrive(s) { const a = s.act, g = this.g; s.act = null; if (!a || arc(s.d, a.d) > a.r + s.rad) return; const st = g.state.stock; this.face(s, a.d, 1, 9)
-    if (a.k === 'toy') { this.cheer(s, 2.5 * (g.toyJoy[a.id] || 1)); s.glad = 1.6; s.hopNow = true; g.playToy(a.id, s); s.state = 'idle'; s.t = 1.6 } else { st[a.k] = Math.max(0, st[a.k] - .07); s[a.k === 'water' ? 'water' : 'food'] = 1; this.cheer(s, 1.5); s.state = 'graze'; s.sip = 1; s.t = 2.4; if (arc(s.d, g.player.d) < 12) g.sound.munch(a.k) } }
+    if (a.k === 'toy') { this.cheer(s, 2.5 * (g.toyJoy[a.id] || 1)); s.glad = 1.6; s.hopNow = true; g.playToy(a.id, s); s.state = 'idle'; s.t = 1.6 } else { st[a.k] = Math.max(0, st[a.k] - this.portion); s[a.k === 'water' ? 'water' : 'food'] = 1; this.cheer(s, 1.5); s.state = 'graze'; s.sip = 1; s.t = 2.4; if (arc(s.d, g.player.d) < 12) g.sound.munch(a.k) } }
   eat(s, dt) { if (s.sip) { if (s.t < .1) s.sip = 0; return } _a.copy(s.d).addScaledVector(s.f, (s.rad + .1) / R).normalize(); const q = grassAt(_a); if (q > .12) { paintGrass(_a, .85, 0, dt * .5); s.fed = Math.min(1.4, s.fed + dt * .16); s.food = Math.min(1, s.food + dt * .05) } else if (s.t > .4) s.t = .3 }
   face(s, to, dt, k) { s.aim = (s.aimV ||= new V3()).copy(to); _a.copy(to).sub(s.d); _a.addScaledVector(s.d, -_a.dot(s.d)); if (_a.lengthSq() < 1e-9) return; _a.normalize(); const a = Math.atan2(_b.crossVectors(s.f, _a).dot(s.d), s.f.dot(_a)); s.f.applyAxisAngle(s.d, a * (1 - Math.exp(-k * dt))) }
 

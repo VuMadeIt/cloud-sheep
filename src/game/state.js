@@ -3,12 +3,13 @@ import { TOYS } from '../world/ranch.js'
 export { TOYS }
 const KEY = 'cloud-sheep-save-v1'
 export const UP = {
-  radius: { name: 'Wide Nozzle', what: 'Vacuum reach', cost: [45, 120, 280, 600, 1200], say: (l) => `${(2.5 + l * .55).toFixed(1)} m` },
-  power: { name: 'Turbo Fan', what: 'Vacuum speed', cost: [40, 110, 260, 560, 1100], say: (l) => `${7 + l * 4} wool a second` },
-  bag: { name: 'Bigger Bag', what: 'Wool you can carry', cost: [35, 100, 240, 520, 1050], say: (l) => `${bagSize(l)} wool` },
-  can: { name: 'Deeper Can', what: 'Water you can carry', cost: [30, 80, 190, 400, 800], say: (l) => `${7 + l * 3} seconds of pouring` },
-  care: { name: 'Grooming Kit', what: 'How fast wool grows', cost: [60, 160, 360, 760, 1500], say: (l) => `${100 + l * 25}% speed` },
-  boots: { name: 'Springy Boots', what: 'Walking speed', cost: [40, 110, 250, 500, 950], say: (l) => `${100 + l * 10}% speed` },
+  radius: { name: 'Wide Nozzle', what: 'Vacuum reach', cost: [50, 160, 480, 1400, 3600], say: (l) => `${(2.5 + l * .55).toFixed(1)} m` },
+  power: { name: 'Turbo Fan', what: 'Vacuum speed', cost: [45, 150, 440, 1300, 3400], say: (l) => `${7 + l * 4} wool a second` },
+  bag: { name: 'Bigger Bag', what: 'Wool you can carry', cost: [40, 140, 420, 1250, 3300], say: (l) => `${bagSize(l)} wool` },
+  can: { name: 'Deeper Can', what: 'Water you can carry', cost: [35, 110, 300, 800, 1900], say: (l) => `${7 + l * 3} seconds of pouring` },
+  trough: { name: 'Deeper Troughs', what: 'How long hay and water last', cost: [60, 180, 500, 1300, 3000], say: (l) => `${100 + l * 60}%` },
+  care: { name: 'Grooming Kit', what: 'How fast wool grows', cost: [70, 220, 640, 1800, 4500], say: (l) => `${100 + l * 25}% speed` },
+  boots: { name: 'Springy Boots', what: 'Walking speed', cost: [45, 130, 360, 950, 2400], say: (l) => `${100 + l * 10}% speed` },
 }
 export const bagSize = (l) => [30, 48, 75, 115, 170, 250][l]
 export const FOOD = {
@@ -17,8 +18,8 @@ export const FOOD = {
   cake: { name: 'Clover Cake', cost: 45, hearts: 5, love: 28, fill: .8, say: 'Irresistible. Five hearts.' },
 }
 export const DYES = { bubblegum: ['Bubblegum', '#f6aac6', 60], sky: ['Clear Sky', '#9ccdf0', 60], lemon: ['Lemon', '#f8e08a', 60], mint: ['Fresh Mint', '#a5dfc0', 90], tangerine: ['Tangerine', '#f7b583', 90], grape: ['Grape', '#bda3e6', 90] }
-export const EGG_COST = 240, RAW = .5 // Bramble pays half for wool nobody has spun
-export const fresh = () => ({ ver: 2, coins: 0, bag: {}, yarn: {}, food: { hay: 0, apple: 0, cake: 0 }, up: { radius: 0, power: 0, bag: 0, can: 0, care: 0, boots: 0 }, can: 1, stock: { feed: 0, water: 0 }, toys: {}, garden: [], dyes: {}, book: {}, flock: [], egg: null, eggs: 0, step: 0, order: null, orders: 0, hour: 7.4, day: 1, gate: true, key: false, mill: false, millDay: 0, set: { music: .55, sfx: .8, sens: 1 }, met: false })
+export const EGG_COST = 300, RAW = .5 // Bramble pays half for wool nobody has spun
+export const fresh = () => ({ ver: 2, coins: 0, bag: {}, yarn: {}, food: { hay: 0, apple: 0, cake: 0 }, up: { radius: 0, power: 0, bag: 0, can: 0, trough: 0, care: 0, boots: 0 }, can: 1, stock: { feed: 0, water: 0 }, toys: {}, garden: [], dyes: {}, book: {}, flock: [], egg: null, eggs: 0, step: 0, order: null, orders: 0, hour: 7.4, day: 1, gate: true, key: false, mill: false, millDay: 0, set: { music: .55, sfx: .8, sens: 1 }, met: false })
 export function load() {
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (!s) return fresh(); const f = fresh(), o = { ...f, ...s, food: { ...f.food, ...s.food }, up: { ...f.up, ...s.up }, stock: { ...f.stock, ...s.stock }, set: { ...f.set, ...s.set } }
     if (s.ver !== 2) { o.ver = 2; o.step = 0; o.order = null; delete o.at; delete o.up.shears; for (const q of o.flock) delete q.d } return o } catch { return fresh() }

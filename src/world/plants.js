@@ -27,7 +27,7 @@ function skin(blobs, n, r, up = -.2) { const out = [], q = new V3(); for (let i 
 const N = (lite, a, b) => lite ? b : a
 
 /** a round-headed tree on a bent trunk */
-function leafy(seed, pal, { big = 1, bark = '#a98262', H = 1.9, w = 1, tall = 1, lean = .7, extra, n = 7200, size = .15, thick = .19 } = {}) {
+function leafy(seed, pal, { big = 1, bark = '#a98262', H = 1.9, w = 1, tall = 1, lean = .7, extra, n = 6000, size = .158, thick = .19 } = {}) {
   return (lite) => { const r = rng(seed); H *= 1; const h = H * big, lx = (r() - .5) * lean, lz = (r() - .5) * lean * .7, bl = [[lx, h + .95 * tall, lz, 1.02 * w]]; for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + r(), q = (.72 + r() * .28) * w; bl.push([lx + Math.cos(a) * q, h + (.55 + r() * .65) * tall, lz + Math.sin(a) * q, (.58 + r() * .22) * w]) } bl.push([lx + .1, h + 1.65 * tall, lz - .1, .66 * w])
     const parts = [trunk([[0, -.25, 0], [lx * .1, h * .35, lz * .1], [lx * .7, h * .75, lz * .6], [lx, h + .5, lz]], thick * big, .10, bark, !lite)]; for (let i = 0; i < 3; i++) { const b = bl[1 + i * 2]; parts.push(trunk([[lx * .5, h * .62, lz * .4], [(lx + b[0]) / 2, h * .85, (lz + b[2]) / 2], [b[0], b[1], b[2]]], .085, .04, bark, false)) }
     parts.push(crown(bl, N(lite, n, 1900), N(lite, size, size * 1.8), pal, r, lite)); extra?.(parts, bl, r, lite); return mergeGeometries(parts) } }

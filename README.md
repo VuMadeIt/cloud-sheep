@@ -1,8 +1,8 @@
-# Cloud Sheep Shearer
+# Woolworld
 
 A cozy little sheep farm on a tiny round planet. Vacuum the wool, spin it into yarn, sell it, raise a flock that loves you back, and fill a 20-page sheep book while the day goes by.
 
-![The home base in the morning](docs/morning.jpg)
+![Woolworld](brand/thumbs/main-1920x1080.jpg)
 
 Runs in a desktop browser. Everything you see is generated in code with Three.js: no model or texture files.
 
@@ -20,6 +20,7 @@ Then open the address it prints. `npm run build` makes a static site in `dist/`.
 | W A S D, mouse | walk, look |
 | Shift, Space | hurry, jump |
 | 1 2 3, Q or wheel | vacuum, watering can, food |
+| 4 or X | empty hands (or press the same number again) |
 | Left click | use what you hold |
 | Right click | swap food |
 | E | open doors and the gate, talk, spin (hold), fill troughs, pet |
@@ -39,6 +40,14 @@ Then open the address it prints. `npm run build` makes a static site in `dist/`.
 
 A day lasts about fourteen minutes. Progress saves in the browser.
 
+## Plant Lab
+
+Open it from the title screen. See all 20 trees, 19 bushes and the flowers up close, at any time of day, walk among them, and choose which ones grow in your world.
+
+## Putting it online
+
+`npm run pack` builds the game and zips it as `woolworld-web.zip`, ready to upload to itch.io as an HTML game (set the viewport to 1280x720 or fullscreen).
+
 ## Credits
 
-Music: "Towball's Crossing" by [Towball](https://towball.itch.io/towballs-crossing), Creative Commons Attribution. Twelve of the 26 tracks are included, re-encoded to a smaller size. Fonts: Lexend and Barlow (SIL Open Font License). Built with [Three.js](https://threejs.org).
+Music: "Towball's Crossing" by [Towball](https://towball.itch.io/towballs-crossing), Creative Commons Attribution. Twelve of the 26 tracks are included, re-encoded to a smaller size. Fonts: Grandstander, Nunito, Borel and Sniglet (SIL Open Font License). Built with [Three.js](https://threejs.org).
