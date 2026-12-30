@@ -1,5 +1,7 @@
 # Woolworld
 
+[![CI](https://github.com/VuMadeIt/cloud-sheep/actions/workflows/ci.yml/badge.svg)](https://github.com/VuMadeIt/cloud-sheep/actions/workflows/ci.yml)
+
 A cozy little sheep farm on a tiny round planet. Vacuum the wool, spin it into yarn, sell it, raise a flock that loves you back, and fill a 20-page sheep book while the day goes by.
 
 ![Woolworld](brand/thumbs/main-1920x1080.jpg)
@@ -52,3 +54,7 @@ Open it from the title screen, the pause menu, or by adding `#lab` to the addres
 ## Credits
 
 Music: "Towball's Crossing" by [Towball](https://towball.itch.io/towballs-crossing), Creative Commons Attribution. Twelve of the 26 tracks are included, re-encoded to a smaller size. Hand mesh: "generic-hand" from [WebXR Input Profiles](https://github.com/immersive-web/webxr-input-profiles), MIT License, Copyright (c) 2019 Amazon. Fonts: Grandstander, Nunito, Borel and Sniglet (SIL Open Font License). Built with [Three.js](https://threejs.org).
+
+## License
+
+The code is [MIT](LICENSE). The music, hand mesh and fonts keep their own licences, listed above.
